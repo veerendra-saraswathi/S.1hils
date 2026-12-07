@@ -171,6 +171,23 @@ the fit is least exact: on the bench, at the roll setpoint's steps at 15 s and 1
 the channel's own units, and turned into a threshold with the current scale. Models saved
 before 0.3 are converted on load.
 
+## Real flights (ALFA)
+
+`alfa.py` reads ALFA's processed CSVs and puts the autopilot's topics on one 10 Hz grid, by
+linear interpolation: nav_info (about 19 Hz) for commands, attitude and velocity, rc-out (about
+3 Hz) for the servo outputs. Each actuator is a subsystem fed by guidance and the airframe, so a
+fault the firmware injects at an output breaks that output's relation first. Outputs are not
+declared dynamic. Learned from its own last value, a stuck output would be predicted almost
+exactly one sample after it stuck. That choice was made before any result was seen.
+
+Healthy data stops 2 s before a fault. Two flights with two surfaces failing together are one
+class, with both subsystems as its origin: either counts as right.
+
+The evaluation does not tune anything on the flights. Its first result is the one reported, and
+the false alarms are diagnosed, not tuned away. Fixes that follow from the diagnosis (judging a
+flight only once the autopilot has settled, and giving the throttle the airspeed where the
+sensor works) should be measured on flights they were not designed on.
+
 ## Known limits
 
 - The model is linear in its features (with squares). A strongly nonlinear subsystem needs
@@ -179,7 +196,10 @@ before 0.3 are converted on load.
   learns.
 - A run with a fault too mild to pass its threshold passes the self-check and is learned as
   healthy, which widens what counts as normal a little.
-- All results so far are on the simulated bench in `bench.py`.
+- Results are from the simulated bench in `bench.py` and from ALFA's real flights, which are
+  not bench runs. On ALFA, false alarms are far too frequent (see the README).
+- Root cause and classes depend on how well the system description matches the real system.
+  On ALFA, a missing input (airspeed, for the throttle) caused most false alarms.
 - Filing in S2 takes the order runs are filed in as the bench's order. Filing an old run after
   newer ones points a forecast's latest run back at it, and can clear a forecast that still
   holds.
