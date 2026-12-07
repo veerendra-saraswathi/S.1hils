@@ -1,6 +1,6 @@
 [project]
 name = "s1hils"
-version = "0.3.0"
+version = "0.4.0"
 description = "Anomaly detection, root-cause analysis and wear forecasting for hardware-in-the-loop test runs, learning from each run"
 requires-python = ">=3.13"
 # NumPy only: runs on a bench PC with no network and no GPU.

@@ -397,3 +397,51 @@ def test_thresholds_keep_their_meaning_as_the_scale_narrows() -> None:
         verdict = det.check(run)
         assert verdict.passed, verdict.to_dict()
         det.learn(run)
+
+
+# --------------------------------------------------------------------------- the GUI
+
+
+def test_the_gui_shows_runs_reports_wear_and_live_runs_and_changes_nothing(tmp_path: Path) -> None:
+    import threading
+    import time
+    import urllib.error
+    import urllib.request
+
+    from s1hils.gui import serve
+
+    model = tmp_path / "m.npz"
+    _wear_start().save(model)
+    runs = tmp_path / "runs"
+    simulate(SECONDS, seed=910).write(runs / "healthy")
+    simulate(SECONDS, seed=911, fault="imu_bias", onset_s=40).write(runs / "imu")
+    (runs / "imu" / "done").touch()
+    before = model.read_bytes()
+
+    server = serve(model, runs, port=0)
+    threading.Thread(target=server.serve_forever, daemon=True).start()
+    base = f"http://127.0.0.1:{server.server_address[1]}"
+
+    def get(path: str) -> str:
+        with urllib.request.urlopen(base + path, timeout=30) as r:
+            return r.read().decode()
+
+    try:
+        index = get("/")
+        assert "healthy" in index and "imu" in index and "PASS" in index and "FAIL" in index
+        assert "SENSORS" in get("/run/imu") and "<svg" in get("/wear")
+        assert "<script" in get("/live/imu")
+        for _ in range(100):  # the live check reads the finished run, then gives the verdict
+            state = json.loads(get("/api/live/imu"))
+            if state["verdict"]:
+                break
+            time.sleep(0.1)
+        assert state["verdict"]["verdict"] == "FAIL" and state["events"][0]["origin"] == "SENSORS"
+        for bad in ("/run/..%2Fm.npz", "/run/nothing", "/elsewhere"):
+            with pytest.raises(urllib.error.HTTPError) as e:
+                get(bad)
+            assert e.value.code == 404
+    finally:
+        server.shutdown()
+        server.server_close()
+    assert model.read_bytes() == before, "the GUI only reads"

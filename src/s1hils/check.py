@@ -113,9 +113,15 @@ class Detector:
             a.fault_class, a.class_similarity = self.classes.name(a.signature)
         drift = self.model.drift(run)
         system = run.system
-        worn = sorted(
-            (Worn(system.subsystem_of(ch), ch, d) for ch, d in drift.items() if abs(d) >= 1.0),
-            key=lambda w: -abs(w.drift),
+        # Worn explains a run that fails with nothing found in it. A fault found during the run
+        # pushes the drift past its limit too; it is reported as the fault, not as wear.
+        worn = (
+            []
+            if anomalies
+            else sorted(
+                (Worn(system.subsystem_of(ch), ch, d) for ch, d in drift.items() if abs(d) >= 1.0),
+                key=lambda w: -abs(w.drift),
+            )
         )
         fc = forecast(system, record(self.history, run.run_id, drift)) if drift and not run.faults else []
         return Verdict(run.run_id, anomalies, scores, drift, worn, fc)

@@ -1,4 +1,4 @@
-.PHONY: test lint eval demo live-demo wear-demo clean
+.PHONY: test lint eval demo live-demo wear-demo gui clean
 
 test:
 	uv run --group dev pytest -q
@@ -41,6 +41,10 @@ wear-demo:
 		uv run s1hils check var/wear/model.npz var/wear/run-$$k || break; \
 		uv run s1hils learn var/wear/model.npz var/wear/run-$$k | grep -v '^var/' ; \
 	done; true
+
+# The GUI on the wear demo's runs (after make wear-demo).
+gui:
+	uv run s1hils serve var/wear/model.npz var/wear
 
 clean:
 	rm -rf var .pytest_cache .ruff_cache
