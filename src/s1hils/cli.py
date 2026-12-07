@@ -9,13 +9,16 @@ s1hils replay RUN --out DIR [--speed X]
 s1hils learn MODEL RUN... [--trust]
     learn from runs: healthy ones into what normal looks like, labelled faults into their
     classes; a run that is not healthy and not labelled, or shows wear, is refused
-s1hils check MODEL RUN [--report FILE] [--json] [--no-record]
+s1hils check MODEL RUN [--report FILE] [--json] [--no-record] [--s2]
     PASS, or FAIL with each anomaly (its duration, origin and class) and each channel worn
     past its limit; and any forecast of wear. The run's drift is recorded in MODEL for the
-    forecast unless --no-record. Exit status 1 on FAIL
-s1hils watch MODEL DIR [--idle S] [--report FILE] [--json] [--no-record]
+    forecast unless --no-record. Exit status 1 on FAIL. --s2 also files the verdict in S2
+    (s2.py), as S.1hils's service account; exit status 3 if S2 refuses or cannot be reached
+s1hils watch MODEL DIR [--idle S] [--report FILE] [--json] [--no-record] [--s2]
     check a run while it is being recorded in DIR: each anomaly as soon as it is confirmed,
     then the verdict when the run ends (DIR/done, or --idle S with no new rows)
+s1hils apply-pack PACK
+    apply S.1hils's pack to S2, as a person (S2_TOKEN of an ontology admin)
 s1hils reference MODEL
     measure wear from the model as it now stands (after maintenance), and forget the trend
 s1hils serve MODEL RUNS [--port N] [--host H]
@@ -98,7 +101,8 @@ def _watch(args: argparse.Namespace) -> int:
             verdict = item
     assert verdict is not None
     _record(det, verdict, args)
-    return _verdict(verdict, args, indent=None)  # with --json: one JSON line, after the events
+    code = _verdict(verdict, args, indent=None)  # with --json: one JSON line, after the events
+    return _file_s2(verdict.scores.run, verdict, Path(args.dir), args) or code
 
 
 def _check(args: argparse.Namespace) -> int:
@@ -106,7 +110,54 @@ def _check(args: argparse.Namespace) -> int:
     run = Run.read(Path(args.run))
     verdict = det.check(run)
     _record(det, verdict, args, run)
-    return _verdict(verdict, args)
+    code = _verdict(verdict, args)
+    return _file_s2(run, verdict, Path(args.run), args) or code
+
+
+def _file_s2(run: Run, verdict: Verdict, directory: Path, args: argparse.Namespace) -> int:
+    """With --s2, file the verdict in S2. Its lines go to stderr, so --json stays clean."""
+    if not args.s2:
+        return 0
+    from . import ontology, s2
+
+    sys.stdout.flush()  # the verdict first
+    try:
+        onto = s2.connect(args.s2_api, args.s2_token_url, args.s2_client_id)
+        filed = s2.Recorder(onto).file(run, verdict, s2.ended_at(directory), directory.resolve().as_uri())
+    except (s2.S2FilingError, ontology.S2Error, ontology.ContractError) as e:
+        print(f"S2: {e}", file=sys.stderr)
+        return 3
+    for line in filed.lines():
+        print(line, file=sys.stderr)
+    return 0
+
+
+def _apply_pack(args: argparse.Namespace) -> int:
+    import os
+    import urllib.error
+    import urllib.request
+
+    token = os.environ.get("S2_TOKEN", "")
+    if not token:
+        print("set S2_TOKEN to your own S2 token (in S2: make -s token AS=admin)", file=sys.stderr)
+        return 2
+    req = urllib.request.Request(
+        f"{args.s2_api.rstrip('/')}/v1/ontology/packs:apply",
+        data=Path(args.pack).read_bytes(),
+        headers={"Authorization": f"Bearer {token}", "Content-Type": "application/json"},
+        method="POST",
+    )
+    try:
+        with urllib.request.urlopen(req, timeout=30) as resp:
+            reply = json.loads(resp.read())
+    except urllib.error.HTTPError as e:
+        print(f"S2: HTTP {e.code}: {e.read().decode(errors='replace')[:300]}", file=sys.stderr)
+        return 3
+    except urllib.error.URLError as e:
+        print(f"S2: cannot reach {args.s2_api}: {e.reason}", file=sys.stderr)
+        return 3
+    print(f"applied {reply.get('name', args.pack)} {reply.get('version', '')}")
+    return 0
 
 
 def _record(det: Detector, verdict: Verdict, args: argparse.Namespace, run: Run | None = None) -> None:
@@ -185,6 +236,19 @@ def main(argv: list[str] | None = None) -> int:
     )
     sub = p.add_subparsers(dest="command", required=True)
 
+    def s2_args(p: argparse.ArgumentParser, filing: bool = True) -> None:
+        import os
+
+        from .s2 import CLIENT_ID, DEFAULT_API, DEFAULT_TOKEN_URL
+
+        if filing:
+            p.add_argument("--s2", action="store_true", help="also file the verdict in S2 (optional)")
+            p.add_argument("--s2-token-url", default=os.environ.get("S2_TOKEN_URL", DEFAULT_TOKEN_URL))
+            p.add_argument(
+                "--s2-client-id", default=CLIENT_ID, help="S.1hils's Keycloak client (service account)"
+            )
+        p.add_argument("--s2-api", default=os.environ.get("S2_API", DEFAULT_API))
+
     b = sub.add_parser("bench", help="simulate a bench run")
     b.add_argument("--out", required=True)
     b.add_argument("--fault", choices=list(FAULTS))
@@ -214,6 +278,7 @@ def main(argv: list[str] | None = None) -> int:
     w.add_argument("--report")
     w.add_argument("--json", action="store_true", help="events and the verdict as JSON lines")
     w.add_argument("--no-record", action="store_true", help="leave the run out of the wear trend")
+    s2_args(w)
     w.set_defaults(func=_watch)
 
     learn = sub.add_parser("learn", help="learn from runs")
@@ -230,7 +295,13 @@ def main(argv: list[str] | None = None) -> int:
     c.add_argument("--report")
     c.add_argument("--json", action="store_true")
     c.add_argument("--no-record", action="store_true", help="leave the run out of the wear trend")
+    s2_args(c)
     c.set_defaults(func=_check)
+
+    ap = sub.add_parser("apply-pack", help="apply S.1hils's pack to S2, as a person (S2_TOKEN)")
+    ap.add_argument("pack")
+    s2_args(ap, filing=False)
+    ap.set_defaults(func=_apply_pack)
 
     ref = sub.add_parser("reference", help="measure wear from now on (after maintenance)")
     ref.add_argument("model")

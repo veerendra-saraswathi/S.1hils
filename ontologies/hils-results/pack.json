@@ -1,0 +1,541 @@
+{
+  "name": "hils-results",
+  "version": "0.1.0",
+  "description": "What S.1hils found on hardware-in-the-loop test benches: each run as a HILS TestRun, the anomalies its model found as Anomaly records, and wear forecasts across runs. Filed by its service account only; a person confirms an anomaly's cause.",
+  "requires": [
+    "drone-engineering"
+  ],
+  "object_types": [
+    {
+      "api_name": "WearForecast",
+      "display_name": "Wear forecast",
+      "description": "A bench subsystem that S.1hils sees drifting towards failure, run after run, against a fixed reference: how far it has gone (1 is failing) and about how many runs it has left.",
+      "ui": {
+        "icon": "trending-up",
+        "color": "#A16207"
+      },
+      "properties": [
+        {
+          "api_name": "forecastId",
+          "display_name": "Forecast ID",
+          "data_type": "string",
+          "is_primary_key": true
+        },
+        {
+          "api_name": "subsystem",
+          "display_name": "Subsystem",
+          "data_type": "string",
+          "is_title": true,
+          "is_required": true
+        },
+        {
+          "api_name": "system",
+          "display_name": "Bench system",
+          "data_type": "string",
+          "is_required": true
+        },
+        {
+          "api_name": "channel",
+          "display_name": "Channel",
+          "data_type": "string",
+          "is_required": true
+        },
+        {
+          "api_name": "drift",
+          "display_name": "Drift",
+          "description": "How near the latest run came to failing on this channel against the reference: \u00b11 is failing.",
+          "data_type": "double",
+          "is_required": true
+        },
+        {
+          "api_name": "runsLeft",
+          "display_name": "Runs left",
+          "description": "At the current rate.",
+          "data_type": "double",
+          "constraints": {
+            "minimum": 0
+          }
+        },
+        {
+          "api_name": "lastRunId",
+          "display_name": "Latest run",
+          "data_type": "string",
+          "is_required": true
+        },
+        {
+          "api_name": "updatedAt",
+          "display_name": "Updated",
+          "data_type": "timestamp",
+          "is_required": true
+        },
+        {
+          "api_name": "status",
+          "display_name": "Status",
+          "description": "OPEN while the trend holds; CLEARED when it no longer does (after maintenance, or a run back to normal).",
+          "data_type": "string",
+          "is_required": true,
+          "constraints": {
+            "enum": [
+              "OPEN",
+              "CLEARED"
+            ]
+          }
+        },
+        {
+          "api_name": "acknowledged",
+          "display_name": "Acknowledged",
+          "data_type": "boolean"
+        },
+        {
+          "api_name": "acknowledgeNote",
+          "display_name": "Acknowledgement",
+          "data_type": "string"
+        }
+      ]
+    }
+  ],
+  "link_types": [],
+  "action_types": [
+    {
+      "api_name": "fileHilsRun",
+      "display_name": "File HILS run",
+      "description": "Record a checked HILS bench run as a completed test run with S.1hils's verdict. S.1hils's service account only.",
+      "target_object_type": "TestRun",
+      "parameters": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "testRunId",
+          "name",
+          "verdict",
+          "bench",
+          "endedAt"
+        ],
+        "properties": {
+          "testRunId": {
+            "type": "string",
+            "minLength": 1
+          },
+          "name": {
+            "type": "string",
+            "minLength": 3,
+            "maxLength": 200
+          },
+          "verdict": {
+            "type": "string",
+            "enum": [
+              "PASS",
+              "FAIL"
+            ]
+          },
+          "bench": {
+            "type": "string",
+            "minLength": 1
+          },
+          "startedAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "endedAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "logUri": {
+            "type": "string",
+            "minLength": 1
+          },
+          "note": {
+            "type": "string",
+            "maxLength": 2000
+          }
+        }
+      },
+      "edits": [
+        {
+          "op": "create_object",
+          "object_type": "TestRun",
+          "target": "{{ params.testRunId }}",
+          "assign": {
+            "name": "{{ params.name }}",
+            "kind": "HILS",
+            "status": "COMPLETED",
+            "verdict": "{{ params.verdict }}",
+            "bench": "{{ params.bench }}",
+            "startedAt": "{{ params.startedAt }}",
+            "endedAt": "{{ params.endedAt }}",
+            "logUri": "{{ params.logUri }}",
+            "verdictNote": "{{ params.note }}"
+          }
+        }
+      ],
+      "policy_path": "s2/hils/results",
+      "requires_approval": false,
+      "agent_access": "none"
+    },
+    {
+      "api_name": "raiseHilsAnomaly",
+      "display_name": "Raise HILS anomaly",
+      "description": "Record an anomaly S.1hils's model found in a HILS run, with the subsystem it most likely began in as a suspicion in its title. A person confirms the cause (attributeAnomaly).",
+      "target_object_type": "Anomaly",
+      "parameters": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "anomalyId",
+          "testRunId",
+          "title",
+          "severity",
+          "faultClass",
+          "detectedAt",
+          "durationS"
+        ],
+        "properties": {
+          "anomalyId": {
+            "type": "string",
+            "minLength": 1
+          },
+          "testRunId": {
+            "type": "string",
+            "minLength": 1
+          },
+          "title": {
+            "type": "string",
+            "minLength": 3,
+            "maxLength": 300
+          },
+          "severity": {
+            "type": "string",
+            "enum": [
+              "INFO",
+              "WARNING",
+              "CRITICAL"
+            ]
+          },
+          "faultClass": {
+            "type": "string",
+            "enum": [
+              "REDUCED_GAIN",
+              "BINDING",
+              "FREQUENCY_SHIFT",
+              "INCREASED_DAMPING",
+              "TIMING_DRIFT",
+              "OTHER"
+            ]
+          },
+          "detectedAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "durationS": {
+            "type": "number",
+            "minimum": 0
+          }
+        }
+      },
+      "edits": [
+        {
+          "op": "create_object",
+          "object_type": "Anomaly",
+          "target": "{{ params.anomalyId }}",
+          "assign": {
+            "title": "{{ params.title }}",
+            "severity": "{{ params.severity }}",
+            "detector": "HILS_MODEL",
+            "faultClass": "{{ params.faultClass }}",
+            "detectedAt": "{{ params.detectedAt }}",
+            "durationS": "{{ params.durationS }}",
+            "status": "OPEN"
+          }
+        },
+        {
+          "op": "create_link",
+          "object_type": "Anomaly",
+          "target": "{{ params.anomalyId }}",
+          "link_type": "foundIn",
+          "link_target": "{{ params.testRunId }}"
+        }
+      ],
+      "policy_path": "s2/hils/results",
+      "requires_approval": false,
+      "agent_access": "none",
+      "policy_context": {
+        "run": {
+          "object_type": "TestRun",
+          "key": "{{ params.testRunId }}"
+        }
+      }
+    },
+    {
+      "api_name": "recordWearForecast",
+      "display_name": "Record wear forecast",
+      "description": "Open a wear forecast for a bench subsystem. S.1hils's service account only.",
+      "target_object_type": "WearForecast",
+      "parameters": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "forecastId",
+          "system",
+          "subsystem",
+          "channel",
+          "drift",
+          "runsLeft",
+          "lastRunId",
+          "at"
+        ],
+        "properties": {
+          "forecastId": {
+            "type": "string",
+            "minLength": 1
+          },
+          "system": {
+            "type": "string",
+            "minLength": 1
+          },
+          "subsystem": {
+            "type": "string",
+            "minLength": 1
+          },
+          "channel": {
+            "type": "string",
+            "minLength": 1
+          },
+          "drift": {
+            "type": "number"
+          },
+          "runsLeft": {
+            "type": "number",
+            "minimum": 0
+          },
+          "lastRunId": {
+            "type": "string",
+            "minLength": 1
+          },
+          "at": {
+            "type": "string",
+            "format": "date-time"
+          }
+        }
+      },
+      "edits": [
+        {
+          "op": "create_object",
+          "object_type": "WearForecast",
+          "target": "{{ params.forecastId }}",
+          "assign": {
+            "system": "{{ params.system }}",
+            "subsystem": "{{ params.subsystem }}",
+            "channel": "{{ params.channel }}",
+            "drift": "{{ params.drift }}",
+            "runsLeft": "{{ params.runsLeft }}",
+            "lastRunId": "{{ params.lastRunId }}",
+            "updatedAt": "{{ params.at }}",
+            "status": "OPEN",
+            "acknowledged": false
+          }
+        }
+      ],
+      "policy_path": "s2/hils/results",
+      "requires_approval": false,
+      "agent_access": "none"
+    },
+    {
+      "api_name": "updateWearForecast",
+      "display_name": "Update wear forecast",
+      "description": "Bring a wear forecast up to date after another run, opening it again if it had cleared. S.1hils's service account only.",
+      "target_object_type": "WearForecast",
+      "parameters": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "forecastId",
+          "system",
+          "subsystem",
+          "channel",
+          "drift",
+          "runsLeft",
+          "lastRunId",
+          "at"
+        ],
+        "properties": {
+          "forecastId": {
+            "type": "string",
+            "minLength": 1
+          },
+          "system": {
+            "type": "string",
+            "minLength": 1
+          },
+          "subsystem": {
+            "type": "string",
+            "minLength": 1
+          },
+          "channel": {
+            "type": "string",
+            "minLength": 1
+          },
+          "drift": {
+            "type": "number"
+          },
+          "runsLeft": {
+            "type": "number",
+            "minimum": 0
+          },
+          "lastRunId": {
+            "type": "string",
+            "minLength": 1
+          },
+          "at": {
+            "type": "string",
+            "format": "date-time"
+          }
+        }
+      },
+      "edits": [
+        {
+          "op": "modify_object",
+          "object_type": "WearForecast",
+          "target": "{{ params.forecastId }}",
+          "assign": {
+            "system": "{{ params.system }}",
+            "subsystem": "{{ params.subsystem }}",
+            "channel": "{{ params.channel }}",
+            "drift": "{{ params.drift }}",
+            "runsLeft": "{{ params.runsLeft }}",
+            "lastRunId": "{{ params.lastRunId }}",
+            "updatedAt": "{{ params.at }}",
+            "status": "OPEN"
+          }
+        }
+      ],
+      "policy_path": "s2/hils/results",
+      "requires_approval": false,
+      "agent_access": "none"
+    },
+    {
+      "api_name": "clearWearForecast",
+      "display_name": "Clear wear forecast",
+      "description": "Close a wear forecast whose trend no longer holds. S.1hils's service account only.",
+      "target_object_type": "WearForecast",
+      "parameters": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "forecastId",
+          "lastRunId",
+          "at"
+        ],
+        "properties": {
+          "forecastId": {
+            "type": "string",
+            "minLength": 1
+          },
+          "lastRunId": {
+            "type": "string",
+            "minLength": 1
+          },
+          "at": {
+            "type": "string",
+            "format": "date-time"
+          }
+        }
+      },
+      "edits": [
+        {
+          "op": "modify_object",
+          "object_type": "WearForecast",
+          "target": "{{ params.forecastId }}",
+          "assign": {
+            "status": "CLEARED",
+            "lastRunId": "{{ params.lastRunId }}",
+            "updatedAt": "{{ params.at }}"
+          }
+        }
+      ],
+      "policy_path": "s2/hils/results",
+      "requires_approval": false,
+      "agent_access": "none"
+    },
+    {
+      "api_name": "acknowledgeWearForecast",
+      "display_name": "Acknowledge wear forecast",
+      "description": "Record that someone has seen the forecast and what they will do about it (for example, a part on order).",
+      "target_object_type": "WearForecast",
+      "parameters": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "forecastId",
+          "note"
+        ],
+        "properties": {
+          "forecastId": {
+            "type": "string",
+            "minLength": 1
+          },
+          "note": {
+            "type": "string",
+            "minLength": 1
+          }
+        }
+      },
+      "edits": [
+        {
+          "op": "modify_object",
+          "object_type": "WearForecast",
+          "target": "{{ params.forecastId }}",
+          "assign": {
+            "acknowledged": true,
+            "acknowledgeNote": "{{ params.note }}"
+          }
+        }
+      ]
+    }
+  ],
+  "triage_rules": [
+    {
+      "api_name": "hilsAnomaliesToAttribute",
+      "display_name": "HILS anomalies to confirm",
+      "description": "Anomalies S.1hils's model found on a HILS bench, not yet confirmed or dismissed. Read the run's report, then confirm the subsystem and cause.",
+      "object_type": "Anomaly",
+      "severity": "high",
+      "when": [
+        {
+          "property": "detector",
+          "op": "eq",
+          "value": "HILS_MODEL"
+        },
+        {
+          "property": "status",
+          "op": "eq",
+          "value": "OPEN"
+        }
+      ],
+      "actions": [
+        "attributeAnomaly"
+      ]
+    },
+    {
+      "api_name": "hilsWearForecasts",
+      "display_name": "Bench parts wearing towards failure",
+      "description": "Bench subsystems S.1hils sees drifting towards failure, run after run. Plan the maintenance before the runs start failing, then acknowledge.",
+      "object_type": "WearForecast",
+      "severity": "medium",
+      "when": [
+        {
+          "property": "status",
+          "op": "eq",
+          "value": "OPEN"
+        },
+        {
+          "property": "acknowledged",
+          "op": "eq",
+          "value": false
+        }
+      ],
+      "actions": [
+        "acknowledgeWearForecast"
+      ]
+    }
+  ]
+}

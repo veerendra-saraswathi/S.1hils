@@ -15,7 +15,7 @@ It also warns, across runs, when a part is wearing towards a failure, and roughl
 runs it has left. It only reads recorded runs. It sends nothing to a vehicle or a bench.
 
 It runs on a bench PC with Python 3.13 and NumPy, and needs no network, no GPU and no other
-service.
+service. Filing its results in the Samanvaya platform (S2) is optional: see *Filing in S2*.
 
 ## What it does
 
@@ -163,7 +163,52 @@ steps on the command line, so anyone can open the pages without changing the mod
 model file changes, the next page load reloads it. It uses only Python's standard library,
 fetches nothing from the internet, and listens on 127.0.0.1 unless `--host` says otherwise.
 
-## Not yet
+### Filing in S2 (optional)
 
-- An adapter to publish verdicts to the Samanvaya platform. It will be optional; S.1hils runs
-  without it.
+With `--s2`, `check` and `watch` also file the verdict in S2, as S.1hils's own service
+account. Without it, S.1hils never contacts S2.
+
+| S.1hils | Filed in S2 as |
+|---|---|
+| The run | A completed `TestRun` of kind HILS, with the verdict (id: the run's id) |
+| Each anomaly | An `Anomaly` found in that run, detector HILS_MODEL, status OPEN (id: run id-aN) |
+| Each worn channel | An `Anomaly` too (id: run id-wN) |
+| A wear forecast | A `WearForecast`, one per bench system and subsystem: recorded, updated each run, cleared when the trend no longer holds |
+
+`TestRun` and `Anomaly` come from S1.a's drone-engineering pack. `WearForecast` and the actions
+that file these records come from this repository's pack, `ontologies/hils-results`. Its policy,
+`policies/s2/hils/results.rego`, lets only S.1hils's service account (role hils-recorder) file
+them, and lets that account do nothing else. A person confirms an anomaly's cause and
+acknowledges a forecast, from S2's triage queues "HILS anomalies to confirm" and "Bench parts
+wearing towards failure".
+
+Filing is idempotent: what S2 already holds is left alone, so filing a run again, or again after
+a failure part way through, files only what is missing. Run ids must be unique on a bench.
+Forecasts are brought up to date only from runs with nothing found in them. If S2 refuses or
+cannot be reached, the verdict is still printed and recorded, and the exit status is 3.
+
+One-time setup on a running S2 (checkouts of S2 and S1.a beside this one, or set `S2_DIR` and
+`S1A_DIR`):
+
+```bash
+cd ~/S2 && make dev-s1hils-client                       # only for a stack created before S.1hils
+cd ~/S.1hils && make install-policy && cd ~/S2 && make policy-reload
+cd ~/S2 && export S2_TOKEN=$(make -s token AS=admin)    # an ontology admin
+cd ~/S.1hils && make apply-pack                         # after S1.a's drone-engineering pack
+```
+
+Then:
+
+```bash
+uv run s1hils check var/model.npz var/runs/m --s2
+```
+
+| Setting | Default |
+|---|---|
+| `--s2-api` or `S2_API` | http://localhost:8000 |
+| `--s2-token-url` or `S2_TOKEN_URL` | http://localhost:8080/realms/s2/protocol/openid-connect/token |
+| `--s2-client-id` | s1hils |
+| `S1HILS_SECRET` | the Compose stack's development secret |
+
+`make test-policy` runs the policy's tests (opa, or Docker). `make ontology-client` regenerates
+the typed S2 client, `src/s1hils/ontology.py`, after a pack changes.

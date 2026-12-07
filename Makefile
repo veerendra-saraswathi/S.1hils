@@ -48,3 +48,36 @@ gui:
 
 clean:
 	rm -rf var .pytest_cache .ruff_cache
+
+# --- S2 (optional): the hils-results pack and its policy (needs S2 and S1.a checkouts) ---
+#   make test-policy      the results policy's tests (opa, or Docker)
+#   make install-policy   copy the policy into S2, then: cd $(S2_DIR) && make policy-reload
+#   make apply-pack       apply the hils-results pack to a running S2 (after S1.a's drone-engineering)
+#   make ontology-client  regenerate the typed S2 client (src/s1hils/ontology.py)
+
+S2_DIR ?= ../S2
+S1A_DIR ?= ../S1.a
+OPA_IMAGE ?= openpolicyagent/opa:1.20.2
+POLICY := policies/s2/hils
+
+.PHONY: test-policy install-policy apply-pack ontology-client
+
+test-policy:
+	@test -f $(S2_DIR)/policies/s2/actions/common.rego || { echo "no S2 checkout at $(S2_DIR); set S2_DIR"; exit 1; }
+	@if command -v opa >/dev/null; then opa test -v $(S2_DIR)/policies/s2/actions/common.rego $(POLICY); \
+	else docker run --rm -v $(abspath $(S2_DIR))/policies/s2/actions/common.rego:/common.rego:ro \
+		-v $(CURDIR)/$(POLICY):/hils:ro $(OPA_IMAGE) test -v /common.rego /hils; fi
+
+install-policy:
+	mkdir -p $(S2_DIR)/policies/s2/hils
+	cp $(POLICY)/results.rego $(S2_DIR)/policies/s2/hils/
+	@echo "installed. Now: cd $(S2_DIR) && make policy-reload"
+
+apply-pack:
+	uv run s1hils apply-pack ontologies/hils-results/pack.json
+
+ontology-client:
+	cd $(S2_DIR) && uv run s2-codegen python --pack ontologies/core-fleet/pack.yaml \
+		--pack $(abspath $(S1A_DIR))/ontologies/drone-engineering/pack.yaml \
+		--pack $(CURDIR)/ontologies/hils-results/pack.json \
+		-o $(CURDIR)/src/s1hils/ontology.py

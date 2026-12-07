@@ -132,6 +132,28 @@ run fails at the dashed ±1 lines. Subsystems take the reference palette's categ
 colours in a fixed order, with separate light and dark steps. Each line is labelled at its
 end and in the legend, each point has a tooltip, and the table below gives the latest values.
 
+## Filing in S2
+
+`s2.py` files a verdict through the typed client that S2's code generator writes from the packs
+(`ontology.py`, not edited by hand). It reuses drone-engineering's `TestRun` and `Anomaly`, so a
+HILS result sits in the same engineering record as the builds and requirements it tests. A new
+type is used only for what that record has no place for, the wear forecast.
+
+The service account only records. It holds hils-recorder and not operator, so S2's common rules
+refuse any other action it requests. In particular, it cannot confirm an anomaly's cause. The
+subsystem S.1hils suspects goes in the anomaly's title as a suspicion, and a person confirms it
+with drone-engineering's `attributeAnomaly`. S.1hils's fault classes are named by whoever labels
+the runs. The two bench names that match a drone-engineering fault class are mapped
+(motor_degradation to REDUCED_GAIN, control_delay to TIMING_DRIFT). The others are OTHER, with
+S.1hils's name in the title.
+
+Each step checks what S2 holds before it acts: the run, then each anomaly by its id, then the
+forecasts. A filing cut short is finished by filing again, and each request carries an
+idempotency key, so a retried request is not applied twice. Forecasts follow only runs with no
+anomalies. A fault moves the drift off its trend, and a labelled fault run has no forecast, so
+filing one would wrongly clear the forecast. The policy asks S2 for the run before an anomaly
+is raised against it, and refuses if the run is not on record or is not a HILS run.
+
 ## Learning without labels
 
 `learn` checks an unlabelled run before learning it, and learns it as healthy only if it
@@ -158,3 +180,6 @@ before 0.3 are converted on load.
 - A run with a fault too mild to pass its threshold passes the self-check and is learned as
   healthy, which widens what counts as normal a little.
 - All results so far are on the simulated bench in `bench.py`.
+- Filing in S2 takes the order runs are filed in as the bench's order. Filing an old run after
+  newer ones points a forecast's latest run back at it, and can clear a forecast that still
+  holds.
