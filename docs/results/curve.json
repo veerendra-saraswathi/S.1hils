@@ -1,0 +1,122 @@
+[
+  {
+    "healthy_runs": 3,
+    "labelled_per_class": 1,
+    "false_alarms": 0,
+    "healthy_tests": 10,
+    "detected": 29,
+    "early": 0,
+    "fault_tests": 30,
+    "delay_s": 2.4056551724137956,
+    "origin_right": 29,
+    "class_right": 28
+  },
+  {
+    "healthy_runs": 4,
+    "labelled_per_class": 1,
+    "false_alarms": 0,
+    "healthy_tests": 10,
+    "detected": 29,
+    "early": 0,
+    "fault_tests": 30,
+    "delay_s": 1.5953103448275887,
+    "origin_right": 25,
+    "class_right": 29
+  },
+  {
+    "healthy_runs": 5,
+    "labelled_per_class": 2,
+    "false_alarms": 0,
+    "healthy_tests": 10,
+    "detected": 28,
+    "early": 0,
+    "fault_tests": 30,
+    "delay_s": 1.407785714285716,
+    "origin_right": 28,
+    "class_right": 28
+  },
+  {
+    "healthy_runs": 6,
+    "labelled_per_class": 2,
+    "false_alarms": 0,
+    "healthy_tests": 10,
+    "detected": 29,
+    "early": 0,
+    "fault_tests": 30,
+    "delay_s": 2.9746206896551746,
+    "origin_right": 29,
+    "class_right": 29
+  },
+  {
+    "healthy_runs": 7,
+    "labelled_per_class": 3,
+    "false_alarms": 0,
+    "healthy_tests": 10,
+    "detected": 29,
+    "early": 0,
+    "fault_tests": 30,
+    "delay_s": 2.8235862068965534,
+    "origin_right": 29,
+    "class_right": 29
+  },
+  {
+    "healthy_runs": 8,
+    "labelled_per_class": 3,
+    "false_alarms": 0,
+    "healthy_tests": 10,
+    "detected": 29,
+    "early": 0,
+    "fault_tests": 30,
+    "delay_s": 2.7622068965517266,
+    "origin_right": 29,
+    "class_right": 29
+  },
+  {
+    "healthy_runs": 9,
+    "labelled_per_class": 3,
+    "false_alarms": 0,
+    "healthy_tests": 10,
+    "detected": 29,
+    "early": 0,
+    "fault_tests": 30,
+    "delay_s": 2.71393103448276,
+    "origin_right": 29,
+    "class_right": 29
+  },
+  {
+    "healthy_runs": 10,
+    "labelled_per_class": 3,
+    "false_alarms": 0,
+    "healthy_tests": 10,
+    "detected": 29,
+    "early": 0,
+    "fault_tests": 30,
+    "delay_s": 2.7160000000000024,
+    "origin_right": 29,
+    "class_right": 29
+  },
+  {
+    "healthy_runs": 11,
+    "labelled_per_class": 3,
+    "false_alarms": 0,
+    "healthy_tests": 10,
+    "detected": 30,
+    "early": 0,
+    "fault_tests": 30,
+    "delay_s": 2.882333333333335,
+    "origin_right": 30,
+    "class_right": 30
+  },
+  {
+    "healthy_runs": 12,
+    "labelled_per_class": 3,
+    "false_alarms": 0,
+    "healthy_tests": 10,
+    "detected": 30,
+    "early": 0,
+    "fault_tests": 30,
+    "delay_s": 2.7116666666666682,
+    "origin_right": 30,
+    "class_right": 30
+  }
+]

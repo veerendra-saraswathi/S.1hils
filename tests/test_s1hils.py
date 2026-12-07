@@ -1,0 +1,232 @@
+"""S.1hils: the system description, runs on disk, the bench, learning, detection, root cause,
+fault classes, the report and the command line.
+
+    make test
+"""
+
+from __future__ import annotations
+
+import json
+from functools import cache
+from pathlib import Path
+
+import numpy as np
+import pytest
+
+from s1hils.bench import FAULTS, SYSTEM, simulate
+from s1hils.check import Detector
+from s1hils.cli import main
+from s1hils.detect import CONFIRM, group, rank, stretches
+from s1hils.model import Model, Scores, design
+from s1hils.report import render
+from s1hils.run import Run
+from s1hils.system import System
+
+SECONDS = 90  # shorter than the default runs, to keep the suite quick
+
+
+@cache
+def trained() -> Detector:
+    """A detector that has learned five healthy runs and one labelled run of each fault."""
+    det = None
+    for s in range(5):
+        run = simulate(SECONDS, seed=10 + s)
+        det = det or Detector.new(run)
+        det.learn(run, trust=s < 3)
+    for i, f in enumerate(FAULTS):
+        det.learn(simulate(SECONDS, seed=40 + i, fault=f, onset_s=40))
+    return det
+
+
+# --------------------------------------------------------------------------- system
+
+
+def test_a_channel_belongs_to_one_subsystem() -> None:
+    with pytest.raises(ValueError, match="in both"):
+        System("x", 10, {"A": ["c"], "B": ["c"]}, {})
+
+
+def test_a_channel_is_computed_only_from_its_own_subsystem() -> None:
+    with pytest.raises(ValueError, match="own subsystem"):
+        System("x", 10, {"A": ["a"], "B": ["b"]}, {"B": ["A"]}, channel_inputs={"b": ["a"]})
+
+
+def test_sources_are_the_inputs_then_exogenous_then_declared() -> None:
+    assert SYSTEM.sources("baro_altitude") == SYSTEM.subsystems["AIRFRAME"]
+    fc = SYSTEM.sources("fc_alt_error")
+    assert fc[:3] == SYSTEM.subsystems["SENSORS"] and "fc_alt_setpoint" in fc and "fc_alt_error" not in fc
+    assert SYSTEM.sources("motor2_current")[-1] == "motor2_rpm"
+    assert "fc_alt_setpoint" not in SYSTEM.judged
+
+
+# --------------------------------------------------------------------------- runs and the bench
+
+
+def test_a_run_survives_the_disk(tmp_path: Path) -> None:
+    run = simulate(5, seed=3, fault="imu_bias", onset_s=2)
+    run.write(tmp_path / "r")
+    back = Run.read(tmp_path / "r")
+    assert back.run_id == run.run_id and back.faults == run.faults and back.system == run.system
+    for ch in SYSTEM.channels:
+        np.testing.assert_allclose(back.data[ch], run.data[ch], rtol=1e-9, atol=1e-12)
+
+
+def test_the_bench_is_repeatable_and_labels_its_fault() -> None:
+    a, b = simulate(10, seed=7, fault="baro_drift"), simulate(10, seed=7, fault="baro_drift")
+    np.testing.assert_array_equal(a.data["baro_altitude"], b.data["baro_altitude"])
+    (fault,) = a.faults
+    assert fault["class"] == "baro_drift" and fault["origin"] == "SENSORS" and 30 <= fault["onset_s"] <= 70
+    assert simulate(5, seed=1).faults == []
+
+
+def test_a_healthy_bench_run_flies_the_profile() -> None:
+    d = simulate(seed=1).data
+    err = d["airframe_altitude"][1000:] - d["fc_alt_setpoint"][1000:]
+    assert d["airframe_altitude"].min() > 1.5 and float(np.sqrt(np.mean(err**2))) < 3
+
+
+@pytest.mark.parametrize("fault", list(FAULTS))
+def test_no_fault_crashes_the_bench(fault: str) -> None:
+    d = simulate(seed=2, fault=fault, onset_s=30, severity=1.0).data
+    assert d["airframe_altitude"][2000:].min() > 5 and np.abs(d["airframe_roll"]).max() < 0.5
+
+
+# --------------------------------------------------------------------------- learning
+
+
+def test_healthy_runs_pass() -> None:
+    det = trained()
+    for s in range(3):
+        verdict = det.check(simulate(SECONDS, seed=300 + s))
+        assert verdict.passed, verdict.to_dict()
+
+
+@pytest.mark.parametrize("fault", list(FAULTS))
+def test_each_fault_is_found_traced_to_its_subsystem_and_named(fault: str) -> None:
+    det = trained()
+    run = simulate(SECONDS, seed=500, fault=fault, onset_s=45, severity=0.8)
+    verdict = det.check(run)
+    assert not verdict.passed
+    hit = next(a for a in verdict.anomalies if a.end_s >= 45)
+    assert 44 <= hit.start_s <= 55
+    assert hit.origin == FAULTS[fault].origin
+    assert hit.fault_class == fault
+    assert all(a.end_s >= 45 for a in verdict.anomalies), "nothing before the fault began"
+
+
+def test_a_run_with_a_fault_is_not_learned_as_healthy() -> None:
+    det = None
+    for s in range(4):
+        run = simulate(SECONDS, seed=10 + s)
+        det = det or Detector.new(run)
+        det.learn(run, trust=s < 3)
+    faulty = simulate(SECONDS, seed=77, fault="battery_degradation", onset_s=40)
+    faulty.faults = None  # not labelled: the detector must find it on its own
+    before = list(det.model.runs)
+    message = det.learn(faulty)
+    assert "not learned" in message and "POWER" in message
+    assert det.model.runs == before
+
+
+def test_learning_is_incremental_and_order_free() -> None:
+    runs = [simulate(30, seed=20 + s) for s in range(3)]
+    a, b = Model(SYSTEM), Model(SYSTEM)
+    for r in runs:
+        a.learn(r)
+    for r in reversed(runs):
+        b.learn(r)
+    # The fit does not depend on the order (its coefficients agree up to rounding, as the
+    # problem is ill-conditioned): its predictions for a new run agree to well within the noise.
+    new = simulate(30, seed=99)
+    for ch in SYSTEM.judged:
+        x, _ = design(new, ch)
+        noise = a.channels[ch].sigma
+        np.testing.assert_allclose(x @ a.channels[ch].beta, x @ b.channels[ch].beta, atol=0.01 * noise)
+
+
+def test_the_model_survives_the_disk(tmp_path: Path) -> None:
+    det = trained()
+    det.save(tmp_path / "m.npz")
+    back = Detector.load(tmp_path / "m.npz")
+    run = simulate(SECONDS, seed=501, fault="imu_bias", onset_s=40)
+    assert back.check(run).to_dict() == det.check(run).to_dict()
+
+
+# --------------------------------------------------------------------------- detection
+
+
+def _scores(series: dict[str, np.ndarray], threshold: float = 9.0) -> Scores:
+    run = simulate(len(next(iter(series.values()))) / 50 + 0.08, seed=1)
+    t = run.t[4:]
+    score = {ch: np.ones(len(t)) for ch in SYSTEM.judged}
+    score.update(series)
+    z = {ch: np.zeros(len(t)) for ch in SYSTEM.judged}
+    return Scores(run, t, z, score, {ch: threshold for ch in SYSTEM.judged})
+
+
+def test_a_channel_that_only_grazes_its_threshold_is_not_an_anomaly() -> None:
+    s = np.ones(1000)
+    s[200:400] = 9 * (CONFIRM - 0.1)
+    assert stretches(_scores({"motor2_rpm": s})) == []
+    s[300] = 9 * (CONFIRM + 0.1)
+    assert [st.channel for st in stretches(_scores({"motor2_rpm": s}))] == ["motor2_rpm"]
+
+
+def test_the_earliest_strongest_subsystem_is_the_origin() -> None:
+    a = np.ones(1000)
+    b = np.ones(1000)
+    a[300:900] = 200.0  # SENSORS first, and strongly
+    b[450:900] = 30.0  # FC later, more weakly: an effect
+    sc = _scores({"baro_altitude": a, "fc_collective": b})
+    (anomaly,) = group(stretches(sc))
+    rank(anomaly, sc)
+    assert [s.subsystem for s in anomaly.suspects] == ["SENSORS", "FC"]
+    assert anomaly.confidence > 0.5
+
+
+# --------------------------------------------------------------------------- report and CLI
+
+
+def test_the_report_is_one_page_with_no_scripts() -> None:
+    verdict = trained().check(simulate(SECONDS, seed=502, fault="motor_degradation", onset_s=40))
+    page = render(verdict)
+    assert page.startswith("<!DOCTYPE html>") and "FAIL" in page and "PROPULSION" in page
+    assert "<script" not in page and "http" not in page.split("</style>")[1]
+
+
+def test_the_command_line(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    for s in range(4):
+        assert (
+            main(
+                ["bench", "--out", str(tmp_path / f"h{s}"), "--seed", str(10 + s), "--seconds", str(SECONDS)]
+            )
+            == 0
+        )
+    assert (
+        main(
+            [
+                "bench",
+                "--out",
+                str(tmp_path / "f"),
+                "--seed",
+                "9",
+                "--seconds",
+                str(SECONDS),
+                "--fault",
+                "baro_drift",
+                "--onset",
+                "40",
+            ]
+        )
+        == 0
+    )
+    model = str(tmp_path / "m.npz")
+    assert main(["learn", model, *(str(tmp_path / f"h{s}") for s in range(3)), "--trust"]) == 0
+    assert main(["learn", model, str(tmp_path / "h3"), str(tmp_path / "f")]) == 0
+    assert main(["check", model, str(tmp_path / "h3")]) == 0
+    capsys.readouterr()
+    report = tmp_path / "r.html"
+    assert main(["check", model, str(tmp_path / "f"), "--json", "--report", str(report)]) == 1
+    out = json.loads(capsys.readouterr().out)
+    assert out["verdict"] == "FAIL" and out["anomalies"][0]["origin"] == "SENSORS"
+    assert report.read_text().startswith("<!DOCTYPE html>")

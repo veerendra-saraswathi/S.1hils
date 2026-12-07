@@ -1,0 +1,11 @@
+# python
+__pycache__/
+/.venv/
+
+# runs, models and reports from local use
+/var/
+
+# editors and OS
+.idea/
+.vscode/
+.DS_Store
