@@ -8,3 +8,4 @@
  10 healthy, 3 labelled/class: false alarms 0/10  detected 29/30  early 0  delay  2.7 s  origin 29/29 (100%)  class 29/29 (100%)
  11 healthy, 3 labelled/class: false alarms 0/10  detected 30/30  early 0  delay  2.9 s  origin 30/30 (100%)  class 30/30 (100%)
  12 healthy, 3 labelled/class: false alarms 0/10  detected 30/30  early 0  delay  2.7 s  origin 30/30 (100%)  class 30/30 (100%)
+live, 12 healthy: false alarms 0/10  alerted 30/30  3.5 s after the fault began (0.8 s to confirm)  at the alert: origin 30/30 (100%)  class 30/30 (100%)

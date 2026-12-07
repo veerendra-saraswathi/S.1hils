@@ -59,11 +59,12 @@ def design(run: Run, channel: str) -> tuple[np.ndarray, np.ndarray]:
     return np.column_stack(cols), run.data[channel][start:]
 
 
-def smooth(z2: np.ndarray, rate_hz: float) -> np.ndarray:
-    """Exponential average of z squared over about SMOOTH_S seconds."""
+def smooth(z2: np.ndarray, rate_hz: float, acc: float = 1.0) -> np.ndarray:
+    """Exponential average of z squared over about SMOOTH_S seconds, from `acc` (where the
+    average stood before z2: 1 at the start of a run). It looks only backwards, as do the
+    features, so a run's scores so far are the same whether it is checked whole or live."""
     alpha = 1.0 / max(1.0, SMOOTH_S * rate_hz)
     out = np.empty_like(z2)
-    acc = 1.0
     for i, v in enumerate(z2):
         acc += alpha * (v - acc)
         out[i] = acc
@@ -155,15 +156,20 @@ class Model:
         if not self.ready:
             raise ValueError("the model has learned no runs yet")
         start = max(LAGS)
-        z, score, thr = {}, {}, {}
+        z, score = {}, {}
         for ch in self.system.judged:
-            m = self.channels[ch]
-            x, y = design(run, ch)
-            zc = (y - x @ m.beta) / m.scale
-            z[ch] = zc
-            score[ch] = smooth(zc**2, self.system.rate_hz)
-            thr[ch] = m.threshold
-        return Scores(run, run.t[start:], z, score, thr)
+            z[ch] = self.z(run, ch)
+            score[ch] = smooth(z[ch] ** 2, self.system.rate_hz)
+        return Scores(run, run.t[start:], z, score, self.thresholds())
+
+    def z(self, run: Run, channel: str) -> np.ndarray:
+        """The channel's scaled residual, from the 4th sample of `run` on."""
+        m = self.channels[channel]
+        x, y = design(run, channel)
+        return (y - x @ m.beta) / m.scale
+
+    def thresholds(self) -> dict[str, float]:
+        return {ch: self.channels[ch].threshold for ch in self.system.judged}
 
     def learn(self, run: Run) -> None:
         """Add a healthy run. The caller decides it is healthy (see check.learn)."""

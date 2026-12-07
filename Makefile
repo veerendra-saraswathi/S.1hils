@@ -1,4 +1,4 @@
-.PHONY: test lint eval demo clean
+.PHONY: test lint eval demo live-demo clean
 
 test:
 	uv run --group dev pytest -q
@@ -7,7 +7,7 @@ lint:
 	uvx ruff check src tests
 	uvx ruff format --check src tests
 
-# The learning curve on bench runs; writes docs/results/curve.txt and curve.json (a few minutes).
+# The learning curve on bench runs, then live alerts; writes docs/results/curve.txt and curve.json (a few minutes).
 eval:
 	uv run s1hils eval --out docs/results --steps 12
 
@@ -21,6 +21,13 @@ demo:
 	uv run s1hils bench --out var/demo/motor --seed 43 --fault motor_degradation
 	-uv run s1hils check var/demo/model.npz var/demo/motor --report var/demo/motor.html
 	@echo "open var/demo/motor.html"
+
+# The demo's model, then a run with a drifting barometer checked live as the bench writes it.
+live-demo: demo
+	rm -rf var/demo/now
+	uv run s1hils bench --out var/demo/now --seed 7 --fault baro_drift --live --speed 10 &
+	-uv run s1hils watch var/demo/model.npz var/demo/now --report var/demo/now.html
+	@echo "open var/demo/now.html"
 
 clean:
 	rm -rf var .pytest_cache .ruff_cache
