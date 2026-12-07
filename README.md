@@ -50,11 +50,11 @@ See [docs/design.md](docs/design.md) for how it works and why.
 
 ## Results, and what they are measured on
 
-> **These results come from a simulator, not real hardware.** The 5-subsystem multirotor
-> bench in `bench.py` (power, propulsion, airframe, sensors, flight controller) and its six
-> fault kinds were written for this project, and the detector was tuned on it. The results
-> show the method works on that bench. They are not evidence about any real bench, and they
-> need measuring again on recorded runs from one.
+> **Most of these results come from a simulator.** The 5-subsystem multirotor bench in
+> `bench.py` (power, propulsion, airframe, sensors, flight controller) and its six fault
+> kinds were written for this project, and the detector was tuned on it. *Real flights*,
+> below, measures the same code on recorded flights of a real aircraft. Neither is a
+> measurement on a real HILS bench.
 
 `make eval` learns healthy runs one at a time, plus one labelled run of each fault per round.
 After each step it checks a fixed test set that it never learns from: 10 healthy runs and 30
@@ -93,6 +93,50 @@ to failing, so the battery crosses its limit at random before its trend is clear
 the fixed reference, the model learns the wear as normal, and a worn motor fails 7 runs later
 than it should. These are a few campaigns on the simulator; treat them as a demonstration,
 not a measured rate.
+
+### Real flights (ALFA)
+
+ALFA is a public dataset from Carnegie Mellon University (CC0, doi
+[10.1184/R1/12707963](https://doi.org/10.1184/R1/12707963)). It holds 47 autonomous flights of a
+small fixed-wing aircraft, flown on five days in 2018. In 36 of them the autopilot's firmware
+cuts the engine or holds a control surface mid-flight, and records when. One flight has no
+ground truth and is left out. The aircraft is described as six subsystems: guidance, engine,
+elevator, rudder, ailerons and airframe (`alfa.py`). The model, thresholds and settings are the
+bench's, unchanged and untuned on these flights.
+
+Healthy data is the 10 flights without a fault, and each fault flight up to 2 s before its
+fault: 64 minutes in all. Each flight is checked by a model that never learned any of it. From
+[docs/results/alfa.txt](docs/results/alfa.txt):
+
+| Learned from | Faults detected | Median delay | Origin right | Class right | False alarms in 64 min | Fault-free flights passed |
+|---|---|---|---|---|---|---|
+| Every other flight | 34/36 | 0.6 s | 32/34 | 23/34 | 32 | 3/10 |
+| Only the other days | 34/36 | 0.9 s | 30/34 | 22/34 | 56 | 4/10 |
+
+It finds the faults quickly and, for most, names the right actuator. **It raises far too many
+false alarms**: one every one or two minutes of healthy flight, where the bench had none. Of the
+32 (learned from every other flight):
+
+- 16 begin in a flight's first 5 seconds (12 in its first 2), while the autopilot settles
+  after it engages.
+- 16 are on the throttle, 15 of them on the July days. ArduPlane sets the throttle partly from
+  airspeed, and airspeed is not among the throttle's inputs here: the airspeed sensor reads 0
+  from September on. This is a gap in the system description, not in the method.
+- 11 are on the aileron outputs, 7 of them on one day in October; 5 are on other channels.
+- The groups overlap: a throttle alarm in the first seconds is in both.
+
+Classes are weaker than on the bench (23/34). There are few labelled examples of each surface
+fault, some flights have two faults at once, and the outputs reach the controller only three
+times a second. Two engine failures on the last day are missed.
+
+These are real flights, not bench runs, and the faults are injected in software at the servo
+output. A bench with real hardware is still to be measured. To reproduce:
+
+```bash
+make alfa-data   # downloads ALFA's processed flights (272 MB) into var/alfa
+make alfa        # about 3 minutes; writes docs/results/alfa.txt and alfa.json
+uv run s1hils alfa import var/alfa/processed --out var/alfa/runs   # as runs, for check and the GUI
+```
 
 ## Use
 

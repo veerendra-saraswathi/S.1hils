@@ -1,4 +1,4 @@
-.PHONY: test lint eval demo live-demo wear-demo gui clean
+.PHONY: test lint eval demo live-demo wear-demo gui clean alfa-data alfa
 
 test:
 	uv run --group dev pytest -q
@@ -41,6 +41,18 @@ wear-demo:
 		uv run s1hils check var/wear/model.npz var/wear/run-$$k || break; \
 		uv run s1hils learn var/wear/model.npz var/wear/run-$$k | grep -v '^var/' ; \
 	done; true
+
+# Real flights: ALFA (CMU, CC0), 47 fixed-wing flights with faults injected mid-flight.
+# alfa-data downloads its processed flights (272 MB) and unpacks their CSVs (333 MB) into var/alfa.
+ALFA_URL := https://ndownloader.figshare.com/files/24095870
+alfa-data:
+	mkdir -p var/alfa/download
+	test -f var/alfa/download/processed.zip || curl -fL -o var/alfa/download/processed.zip $(ALFA_URL)
+	cd var/alfa && unzip -qo download/processed.zip 'processed/*.csv'
+
+# How well it does on them (about 3 minutes); writes docs/results/alfa.txt and alfa.json.
+alfa:
+	uv run s1hils alfa eval var/alfa/processed --out docs/results
 
 # The GUI on the wear demo's runs (after make wear-demo).
 gui:

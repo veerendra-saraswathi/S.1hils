@@ -26,6 +26,10 @@ s1hils serve MODEL RUNS [--port N] [--host H]
     and runs being recorded, checked live (gui.py). It only reads
 s1hils eval [--out DIR] [--steps N]
     the learning curve, live alerts and wear forecasts on bench runs (evaluate.py)
+s1hils alfa eval PROCESSED [--out DIR]
+    how well it does on real flights: the ALFA dataset's flights (alfa.py)
+s1hils alfa import PROCESSED --out DIR
+    write ALFA's flights as runs, their faults labelled, to check or browse in the GUI
 """
 
 from __future__ import annotations
@@ -230,6 +234,28 @@ def _eval(args: argparse.Namespace) -> int:
     return 0
 
 
+def _alfa(args: argparse.Namespace) -> int:
+    from . import alfa
+
+    processed = Path(args.processed)
+    if not processed.is_dir():
+        print(
+            f"{processed}: no such directory (make alfa-data downloads ALFA's processed flights)",
+            file=sys.stderr,
+        )
+        return 2
+    if args.alfa_command == "import":
+        for d in alfa.flights(processed):
+            run = alfa.read_flight(d)
+            run.write(Path(args.out) / run.run_id)
+        print(f"{len(alfa.flights(processed))} flights written to {args.out}")
+        return 0
+    for s in alfa.write(processed, Path(args.out)):
+        print("\n".join(s.lines()))
+    print(f"{args.out}/alfa.txt, {args.out}/alfa.json")
+    return 0
+
+
 def main(argv: list[str] | None = None) -> int:
     p = argparse.ArgumentParser(
         prog="s1hils", description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter
@@ -318,6 +344,16 @@ def main(argv: list[str] | None = None) -> int:
     e.add_argument("--out", default="var/eval")
     e.add_argument("--steps", type=int, default=12)
     e.set_defaults(func=_eval)
+
+    al = sub.add_parser("alfa", help="real flights: the ALFA dataset")
+    alsub = al.add_subparsers(dest="alfa_command", required=True)
+    ae = alsub.add_parser("eval", help="how well it does on ALFA's flights")
+    ae.add_argument("processed", help="ALFA's processed/ directory")
+    ae.add_argument("--out", default="var/alfa/results")
+    ai = alsub.add_parser("import", help="write ALFA's flights as runs")
+    ai.add_argument("processed")
+    ai.add_argument("--out", required=True)
+    al.set_defaults(func=_alfa)
 
     args = p.parse_args(argv)
     return args.func(args)

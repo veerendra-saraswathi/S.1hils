@@ -616,3 +616,64 @@ def test_check_runs_without_s2_and_says_so_when_s2_is_away(
     )
     out = capsys.readouterr()
     assert code == 3 and "PASS" in out.out and out.err.startswith("S2: cannot reach")
+
+
+# --------------------------------------------------------------------------- real flights (ALFA)
+
+
+def _alfa_flight(root: Path, name: str, onset_s: float | None) -> Path:
+    """A made-up flight laid out as ALFA's processed CSVs are: one file per topic."""
+    d = root / name
+    d.mkdir(parents=True)
+    t0 = 1_531_944_000_000_000_000
+
+    def topic(t: str, header: list[str], rows: list[list]) -> None:
+        with (d / f"{name}-{t}.csv").open("w") as f:
+            f.write(",".join(["%time", *header]) + "\n")
+            f.writelines(",".join(str(v) for v in r) + "\n" for r in rows)
+
+    nav = [t0 + int(i * 0.05e9) for i in range(1200)]  # 60 s at 20 Hz
+    stamp = ["field.header.seq", "field.header.stamp", "field.header.frame_id"]
+    topic(
+        "mavros-nav_info-roll",
+        [*stamp, "field.commanded", "field.measured"],
+        [[t, 0, t, "NED", 5, 4] for t in nav],
+    )
+    topic(
+        "mavros-nav_info-pitch",
+        [*stamp, "field.commanded", "field.measured"],
+        [[t, 0, t, "NED", 1, 2] for t in nav],
+    )
+    topic("mavros-nav_info-errors", [*stamp, "field.alt_error"], [[t, 0, t, "NED", 0.5] for t in nav])
+    topic(
+        "mavros-nav_info-velocity",
+        [*stamp, "field.meas_x", "field.meas_y", "field.meas_z"],
+        [[t, 0, t, "NED", 3, 4, -1] for t in nav],
+    )
+    out = [t0 + int(i * 0.33e9) for i in range(182)]
+    topic(
+        "mavros-rc-out",
+        [*stamp, *(f"field.channels{c}" for c in range(8))],
+        [[t, 0, t, "", *([1500] * 8)] for t in out],
+    )
+    if onset_s is not None:
+        on = [t for t in nav if t >= t0 + onset_s * 1e9]
+        topic("failure_status-engines", ["field.data"], [[t, 1] for t in on])
+    return d
+
+
+def test_an_alfa_flight_is_read_as_a_labelled_run(tmp_path: Path) -> None:
+    from s1hils.alfa import SYSTEM, flights, healthy_part, read_flight
+
+    fault = _alfa_flight(tmp_path, "carbonZ_2018-07-18-15-53-31_1_engine_failure", 45.0)
+    _alfa_flight(tmp_path, "carbonZ_2018-07-18-12-10-11_no_ground_truth", None)
+    assert flights(tmp_path) == [fault]  # the one flight without ground truth is left out
+    run = read_flight(fault)
+    assert run.system == SYSTEM and run.system.rate_hz == 10.0 and abs(run.seconds - 59.9) < 0.2
+    assert run.faults == [{"class": "engine_failure", "origin": "ENGINE", "onset_s": 45.0}]
+    assert run.meta["day"] == "2018-07-18" and run.run_id == "2018-07-18-15-53-31_1_engine_failure"
+    assert np.allclose(run.data["groundspeed"], 5.0) and np.allclose(run.data["climb"], 1.0)
+    healthy = healthy_part(run)
+    assert healthy is not None and healthy.faults == [] and abs(healthy.t[-1] - 43.0) < 0.11
+    run.write(tmp_path / "runs" / run.run_id)  # and it is an ordinary run on disk
+    assert Run.read(tmp_path / "runs" / run.run_id).faults == run.faults
