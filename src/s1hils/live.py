@@ -33,7 +33,7 @@ import numpy as np
 
 from .check import Detector, Verdict
 from .detect import Anomaly, find
-from .model import LAGS, Scores, smooth
+from .model import LAGS, Scores, settled, smooth
 from .run import Run
 from .system import System
 
@@ -123,7 +123,7 @@ class LiveCheck:
         # their features need
         window = self._tail(self._scored)
         for ch in self.system.judged:
-            zc = self.det.model.z(window, ch)
+            zc = settled(self.system, window.t[start:], float(self._t[0][0]), self.det.model.z(window, ch))
             self._z[ch].append(zc)
             sc = smooth(zc**2, self.system.rate_hz, self._acc[ch])
             self._acc[ch] = float(sc[-1])

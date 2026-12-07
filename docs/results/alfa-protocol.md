@@ -27,3 +27,39 @@ The two candidate fixes, from milestone 6's diagnosis:
   system has settled (`settle_s` in the system description).
 - **Airspeed for the throttle.** ArduPlane sets the throttle partly from airspeed, which the
   system description lacks.
+
+The candidate fixes come from milestone 6's diagnosis, which looked at every flight, October's
+included. Their settings are chosen on the development days alone.
+
+## On the development days (written before the held-out flights were measured)
+
+Each development flight checked by a model learned from the other development days only:
+
+| settle_s | Faults detected | Origin right | Class right | False alarms | Fault-free flights passed |
+|---|---|---|---|---|---|
+| 0 (milestone 6) | 19/24 | 11 | 9 | 10 | 2/5 |
+| 3 | 19/24 | 14 | 8 | 8 | 3/5 |
+| 5 | 21/24 | 15 | 10 | 8 | 3/5 |
+| 8 | 23/24 | 16 | 10 | 10 | 3/5 |
+| 10 | 23/24 | 16 | 10 | 13 | 3/5 |
+| 15 | 24/24 | 17 | 12 | 9 | 3/5 |
+| **20** | **24/24** | **17** | **11** | **6** | **4/5** |
+| 25 | 24/24 | 16 | 13 | 7 | 3/5 |
+| 30 | 24/24 | 17 | 12 | 8 | 2/5 |
+
+No fault detected at 0 was missed or detected later at any setting. Leaving the first seconds
+out also tightens the thresholds learned from healthy flight, so false alarms do not fall
+steadily as settle_s grows.
+
+**Chosen: settle_s = 20.** It has the fewest false alarms, but removes 4 of 10, short of the
+"most" that rule 2 asked for. No setting met that bar. Of the 6 left: 3 are groundspeed and climb
+on the airframe, where wind shows up as an error when the aircraft turns (groundspeed stands in
+for airspeed); 2 are short throttle and rudder alarms; 1 is a large elevator alarm in
+2018-09-11-15-05-11_2_no_failure, flown straight after an elevator failure in the same session.
+
+**Airspeed for the throttle: not adopted.** The airspeed sensor reads 0 on some July flights as
+well as from September on, so its reading cannot be an input. ArduPlane's own fallback, ground
+velocity less its wind estimate, matched the sensor worse than groundspeed did, on the July
+flights where the sensor works (the middle flight's median error 2.0 m/s against
+1.6 m/s). Groundspeed, already an
+input, stays.

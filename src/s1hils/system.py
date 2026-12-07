@@ -14,6 +14,8 @@ own relation broke is where the error began.
                      inputs too
     channel_inputs   channel -> other channels of its own subsystem it is computed from
                      (a motor's current from its speed, a battery's voltage from its charge)
+    settle_s         seconds from a run's start that are not judged, while the system
+                     settles after the test starts (a controller taking its first setpoint)
 """
 
 from __future__ import annotations
@@ -31,8 +33,11 @@ class System:
     exogenous: list[str] = field(default_factory=list)
     dynamic: list[str] = field(default_factory=list)
     channel_inputs: dict[str, list[str]] = field(default_factory=dict)
+    settle_s: float = 0.0
 
     def __post_init__(self) -> None:
+        if self.settle_s < 0:
+            raise ValueError("settle_s cannot be negative")
         owner = {}
         for sub, channels in self.subsystems.items():
             for ch in channels:
@@ -86,6 +91,8 @@ class System:
             "exogenous": self.exogenous,
             "dynamic": self.dynamic,
             "channel_inputs": self.channel_inputs,
+            # left out when 0, so that models saved before settle_s existed still match
+            **({"settle_s": self.settle_s} if self.settle_s else {}),
         }
 
     @classmethod
@@ -98,4 +105,5 @@ class System:
             exogenous=list(d.get("exogenous", [])),
             dynamic=list(d.get("dynamic", [])),
             channel_inputs={k: list(v) for k, v in d.get("channel_inputs", {}).items()},
+            settle_s=float(d.get("settle_s", 0.0)),
         )

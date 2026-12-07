@@ -677,3 +677,24 @@ def test_an_alfa_flight_is_read_as_a_labelled_run(tmp_path: Path) -> None:
     assert healthy is not None and healthy.faults == [] and abs(healthy.t[-1] - 43.0) < 0.11
     run.write(tmp_path / "runs" / run.run_id)  # and it is an ordinary run on disk
     assert Run.read(tmp_path / "runs" / run.run_id).faults == run.faults
+
+
+def test_a_run_is_judged_only_once_the_system_has_settled() -> None:
+    import dataclasses
+
+    det = trained()
+    run = simulate(SECONDS, seed=43, fault="control_delay", onset_s=5)  # a fault from the start
+    assert any(a.start_s < 20 for a in det.check(run).anomalies)
+    settling = dataclasses.replace(SYSTEM, settle_s=20.0)
+    det.model.system = settling
+    try:
+        late = Run(run.run_id, settling, run.t, run.data, run.faults)
+        scores = det.model.score(late)
+        # the smoothed score starts at 1 and only decays while unsettled
+        assert all(s[scores.t < 20].max() <= 1.0 for s in scores.score.values())
+        assert all(not z[scores.t < 20].any() for z in scores.z.values())
+        assert all(a.start_s >= 20 for a in det.check(late).anomalies)
+    finally:
+        det.model.system = SYSTEM
+    assert "settle_s" not in SYSTEM.to_dict()  # models saved before settle_s still match
+    assert System.from_dict(settling.to_dict()).settle_s == 20.0
