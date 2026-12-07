@@ -11,7 +11,8 @@ For each anomaly it gives:
 - the subsystem it most likely began in;
 - which earlier fault it looks like.
 
-It only reads recorded runs. It sends nothing to a vehicle or a bench.
+It also warns, across runs, when a part is wearing towards a failure, and roughly how many
+runs it has left. It only reads recorded runs. It sends nothing to a vehicle or a bench.
 
 It runs on a bench PC with Python 3.13 and NumPy, and needs no network, no GPU and no other
 service.
@@ -32,6 +33,12 @@ how it finds where a fault began, not only that one happened.
 - **Live.** `watch` checks a run while the bench records it, and reports each anomaly about
   a second after it is confirmed. At the end it gives the same verdict as checking the
   finished run, because the scoring only looks backwards.
+- **Wear forecasts.** Every check records how near the run came to failing, measured against
+  a fixed *reference* (the model as it stood after its first few healthy runs). When that
+  rises steadily run after run, `check` names the subsystem that is wearing and about how many
+  runs it has left. A run that shows wear is not learned as healthy, so the model does not
+  learn wear as normal. A run past its limit against the reference fails as *worn*. After
+  maintenance, `s1hils reference` starts again.
 - **Pass/fail and a report.** `check` exits with status 1 on FAIL. It writes one
   self-contained HTML page: a strip per subsystem against its threshold, plus a table of
   anomalies.
@@ -54,9 +61,9 @@ seeds differ from the training runs' seeds. From
 
 | Healthy runs learned | False alarms | Faults detected | Mean delay | Origin right | Class right |
 |---|---|---|---|---|---|
-| 3  | 0/10 | 29/30 | 2.4 s | 100% | 97% |
-| 4  | 0/10 | 29/30 | 1.6 s | 86%  | 100% |
-| 6  | 0/10 | 29/30 | 3.0 s | 100% | 100% |
+| 3  | 0/10 | 29/30 | 1.1 s | 100% | 100% |
+| 4  | 0/10 | 29/30 | 1.3 s | 93%  | 100% |
+| 6  | 0/10 | 29/30 | 2.9 s | 100% | 100% |
 | 12 | 0/10 | 30/30 | 2.7 s | 100% | 100% |
 
 With fewer than 11 healthy runs learned it misses one or two of the test faults. Origin dips
@@ -67,13 +74,31 @@ test runs. It alerted on all 30 faulty test runs, on average 3.5 s after the fau
 0.8 s after the anomaly started. At the moment of the alert, both the most likely origin and
 the class were already right for all 30.
 
+**Wear.** Each campaign is a series of runs on one bench in which one part wears a little
+more every run, until a run fails. Two campaigns were run per part, plus two healthy
+campaigns of 40 runs each:
+
+| Wearing part | Failed | Forecast before failing | Warning | Part named right | Failed at run | Without the reference |
+|---|---|---|---|---|---|---|
+| Motor (PROPULSION) | 2/2 | 2/2 | 2 runs | 2/2 | 11 | failed at run 18 |
+| Barometer (SENSORS) | 2/2 | 2/2 | 13 runs | 2/2 | 21.5 | failed at run 21.5 |
+| Battery (POWER) | 2/2 | 0/2 | none | – | 11.5 | failed at run 15 |
+| None (80 healthy runs) | 0/2 | no false forecasts | | | | |
+
+Battery wear is not forecast. A healthy battery's runs already vary by about 40% of the way
+to failing, so the battery crosses its limit at random before its trend is clear. Without
+the fixed reference, the model learns the wear as normal, and a worn motor fails 7 runs later
+than it should. These are a few campaigns on the simulator; treat them as a demonstration,
+not a measured rate.
+
 ## Use
 
 ```bash
 make test        # the tests
 make demo        # learn 6 healthy bench runs, then check a run with a degrading motor
 make live-demo   # the same, checked live while the bench writes it (at 10x speed)
-make eval        # the learning curve, and the live alerts (a few minutes)
+make wear-demo   # a barometer wearing run after run, until the forecast and then the failure
+make eval        # the learning curve, live alerts and wear campaigns (about 7 minutes)
 ```
 
 ```bash
@@ -98,6 +123,16 @@ changes, and when it goes quiet or resumes. With `--json` it prints JSON lines i
 ends when the recorder creates `done` in the directory, or after `--idle` seconds with no new
 rows.
 
+For wear, check every run on the bench, in order. `check` and `watch` record each run's drift
+in the model file for the trend; pass `--no-record` to leave a run out. A forecast is printed
+with the verdict, and the run still passes. After maintenance (for example, a new motor or a
+recalibrated barometer), start the trend again:
+
+```bash
+uv run s1hils bench --out var/runs/w5 --seed 5 --wear motor=0.1   # a bench run with a worn motor
+uv run s1hils reference var/model.npz                             # after maintenance
+```
+
 A run is a directory holding `run.json` (the system description and, when known, its labelled
 faults) and `data.csv` (t, then one column per channel); see `run.py`. To use your own bench,
 write runs in that form with your own system description. A recorder that appends whole
@@ -106,7 +141,6 @@ classes and to evaluate. Detection never reads them.
 
 ## Not yet
 
-- Predicting failures before they happen.
 - A GUI.
 - An adapter to publish verdicts to the Samanvaya platform. It will be optional; S.1hils runs
   without it.

@@ -80,12 +80,56 @@ check.
 `follow` reads `data.csv` as it grows, a whole line at a time. A run ends at `done` or after
 an idle time.
 
+## Wear and forecasts
+
+A fault starts during a run; wear is a part a little worse each run. One run with wear looks
+healthy until the wear is far on, so wear is judged across runs (`forecast.py`).
+
+**Drift.** Each check measures the run against the model's *reference*: each channel's fit,
+scale and threshold, frozen once the model has learned 5 healthy runs (`Model.drift`). The
+z against the reference is averaged over 2 s. The drift is its 99th or 1st percentile,
+whichever is further from 0, over the z that would fail a run if held: ±1 is where runs
+start to fail. It is signed, so a part that varies a little either way from run to run is
+told apart from one wearing one way. Checks record each run's drift in the model's history,
+replacing any earlier check of the same run.
+
+**Why a reference.** Measured against the model as it learns, the wear is learned too. Each
+worn run that passes moves normal a little. On the bench, a worn motor then fails at run 18
+instead of 11.
+
+**Forecast.** For each channel, a line is fitted to the last 10 runs' drift. There is a
+forecast when all of these hold:
+
+- the slope's t statistic is at least 6;
+- the drift has moved at least 0.15 over those runs;
+- the line reaches ±1 within 30 runs.
+
+The subsystem whose channel gets there soonest is named. The thresholds were chosen on drift
+histories from the bench: 160 healthy runs gave no forecast.
+
+**Learning.** `learn` refuses a run that has a forecast or a drift past 0.7, unless it is
+trusted. A run whose drift passes ±1 fails as *worn*. `s1hils reference` retakes the
+reference and clears the history, for after maintenance.
+
+**Limit.** Wear is visible only when it moves faster than healthy runs vary. Battery runs on
+the bench vary by about 0.4 in drift, so battery wear is not forecast before it fails.
+
 ## Learning without labels
 
 `learn` checks an unlabelled run before learning it, and learns it as healthy only if it
 passes. A labelled fault run teaches its class from the first anomaly that ends after the
 labelled onset. The first run, and any run given with `--trust`, is learned without a check. That is
 how the model starts.
+
+## A fix in 0.3 (milestone 3): thresholds in the channel's own units
+
+Before 0.3, a threshold came from peak *scores* on unseen healthy runs. A score is measured
+in the scale of its day. When later runs narrowed the scale, the stored peaks no longer
+meant the same thing, and the thresholds became too tight. Healthy runs then failed where
+the fit is least exact: on the bench, at the roll setpoint's steps at 15 s and 110 s, where
+`fc_roll_cmd` is otherwise fitted almost exactly. Peaks are now kept as score × scale², in
+the channel's own units, and turned into a threshold with the current scale. Models saved
+before 0.3 are converted on load.
 
 ## Known limits
 

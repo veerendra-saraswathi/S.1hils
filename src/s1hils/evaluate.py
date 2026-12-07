@@ -23,6 +23,21 @@ time at a time as a bench recorder would write it:
     confirm_s      mean seconds from the anomaly's start to its live alert (how long it takes
                    to be sure)
     origin, class  right at the moment of the alert, before the rest of the run is seen
+
+Last, wear (forecast.py). Each campaign is a series of runs on one bench, starting from a
+model that has learned REFERENCE_HEALTHY healthy runs. In each campaign one part wears by
+WEAR_STEP more every run, or nothing wears. Each run is checked, then learned as `learn`
+would learn it (it is refused if it shows wear). The campaign ends when a run fails, or after
+CAMPAIGN_RUNS runs:
+
+    failed      campaigns that ended in a failed run (every wear campaign should)
+    forecast    of those, the ones forecast before the run that failed
+    ahead       mean runs from the first forecast to the run that failed
+    part        first forecasts that named the worn part's subsystem
+    false       healthy campaigns with any forecast or failure
+
+The same wear campaigns are then run again with no reference, by a model that learns every
+run that passes (as milestones 1 and 2 did). The difference shows what the reference is for.
 """
 
 from __future__ import annotations
@@ -31,7 +46,7 @@ import json
 from dataclasses import asdict, dataclass
 from pathlib import Path
 
-from .bench import FAULTS, simulate
+from .bench import FAULTS, WEAR, simulate
 from .check import Detector
 from .live import LiveCheck
 from .run import Run
@@ -40,6 +55,11 @@ BASELINE = 3
 TRAIN_SEEDS = 1000
 TEST_SEEDS = 5000
 BLOCK_S = 0.5
+REFERENCE_HEALTHY = 8
+CAMPAIGNS = 2  # per part, and healthy
+CAMPAIGN_RUNS = 40
+WEAR_STEP = {"motor": 0.012, "battery": 0.002, "baro": 0.001}  # each fails in about 15 to 30 runs
+CAMPAIGN_SEEDS = 9000
 
 
 @dataclass
@@ -167,10 +187,113 @@ def measure_live(det: Detector, tests: list[Run]) -> LivePoint:
     return LivePoint(len(det.model.runs), fa, ht, alerted, ft, mean(alert), mean(confirm), origin, klass)
 
 
-def curve(steps: int = 12, per_fault: int = 5, healthy_tests: int = 10, log=print) -> list[Point | LivePoint]:
+@dataclass
+class WearPoint:
+    part: str  # or "none"
+    campaigns: int
+    failed: int
+    forecast: int
+    ahead_runs: float
+    part_right: int
+    false: int
+    failed_at: float  # mean run a campaign failed at
+    failed_without_reference: int | None  # None for healthy campaigns
+    failed_at_without_reference: float
+
+    def line(self) -> str:
+        if self.part == "none":
+            return (
+                f"wear, none: {self.campaigns} healthy campaigns of {CAMPAIGN_RUNS} runs, "
+                f"with a forecast or a failure {self.false}"
+            )
+        return (
+            f"wear, {self.part}: failed {self.failed}/{self.campaigns}  forecast first {self.forecast}/{self.failed}, "
+            f"{self.ahead_runs:.1f} runs ahead  part right {self.part_right}/{self.forecast}  "
+            f"failed at run {self.failed_at:.1f} on average  (no reference: failed "
+            f"{self.failed_without_reference}/{self.campaigns}, at run {self.failed_at_without_reference:.1f})"
+        )
+
+
+def _campaign_start() -> Detector:
+    det: Detector | None = None
+    for s in range(REFERENCE_HEALTHY):
+        run = simulate(seed=TRAIN_SEEDS + 500 + s, run_id=f"ref-healthy-{s}")
+        det = det or Detector.new(run)
+        det.learn(run, trust=s < BASELINE)
+    assert det is not None
+    return det
+
+
+def campaign(
+    part: str | None, number: int, reference: bool = True
+) -> tuple[int | None, int | None, str | None]:
+    """(the run that failed, the first run with a forecast, the subsystem it named)."""
+    det = _campaign_start()
+    if not reference:
+        det.model.reference = {}
+    first: tuple[int, str] | None = None
+    for k in range(CAMPAIGN_RUNS):
+        wear = {part: WEAR_STEP[part] * k} if part else None
+        run = simulate(seed=CAMPAIGN_SEEDS + 100 * number + k, wear=wear, run_id=f"campaign-{k}")
+        verdict = det.check(run)
+        if verdict.forecast and first is None:
+            first = (k, verdict.forecast[0].subsystem)
+        if not verdict.passed:
+            return k, *(first or (None, None))
+        if reference:
+            det.learn(run)
+        else:
+            det.model.learn(run)
+    return None, *(first or (None, None))
+
+
+def measure_wear(log=print) -> list[WearPoint]:
+    points = []
+    for part in [*WEAR, None]:
+        failed = forecast = right = false = 0
+        ahead, at = [], []
+        for c in range(CAMPAIGNS):
+            fail, first, sub = campaign(part, c)
+            if part is None:
+                false += fail is not None or first is not None
+                continue
+            failed += fail is not None
+            if fail is not None:
+                at.append(fail)
+            if fail is not None and first is not None and first < fail:
+                forecast += 1
+                ahead.append(fail - first)
+                right += sub == WEAR[part]
+        at_without = [] if part is None else [campaign(part, c, reference=False)[0] for c in range(CAMPAIGNS)]
+        at_without = [k for k in at_without if k is not None]
+        without = None if part is None else len(at_without)
+
+        def mean(xs: list) -> float:
+            return sum(xs) / len(xs) if xs else 0.0
+
+        p = WearPoint(
+            part or "none",
+            CAMPAIGNS,
+            failed,
+            forecast,
+            mean(ahead),
+            right,
+            false,
+            mean(at),
+            without,
+            mean(at_without),
+        )
+        log(p.line())
+        points.append(p)
+    return points
+
+
+def curve(
+    steps: int = 12, per_fault: int = 5, healthy_tests: int = 10, log=print
+) -> list[Point | LivePoint | WearPoint]:
     tests = test_set(per_fault, healthy_tests)
     det: Detector | None = None
-    points: list[Point | LivePoint] = []
+    points: list[Point | LivePoint | WearPoint] = []
     labelled = 0
     seed = TRAIN_SEEDS
     for step in range(steps):
@@ -191,14 +314,16 @@ def curve(steps: int = 12, per_fault: int = 5, healthy_tests: int = 10, log=prin
     lp = measure_live(det, tests)
     log(lp.line())
     points.append(lp)
+    points += measure_wear(log)
     return points
 
 
-def write(points: list[Point | LivePoint], out: Path) -> None:
+def write(points: list[Point | LivePoint | WearPoint], out: Path) -> None:
     out.mkdir(parents=True, exist_ok=True)
     doc = {
         "curve": [asdict(p) for p in points if isinstance(p, Point)],
         "live": [asdict(p) for p in points if isinstance(p, LivePoint)],
+        "wear": [asdict(p) for p in points if isinstance(p, WearPoint)],
     }
     (out / "curve.json").write_text(json.dumps(doc, indent=2) + "\n")
     (out / "curve.txt").write_text("\n".join(p.line() for p in points) + "\n")
