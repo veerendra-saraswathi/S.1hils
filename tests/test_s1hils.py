@@ -7,6 +7,8 @@ fault classes, the report and the command line.
 from __future__ import annotations
 
 import json
+import urllib.parse
+from datetime import UTC, datetime
 from functools import cache
 from pathlib import Path
 
@@ -445,3 +447,172 @@ def test_the_gui_shows_runs_reports_wear_and_live_runs_and_changes_nothing(tmp_p
         server.shutdown()
         server.server_close()
     assert model.read_bytes() == before, "the GUI only reads"
+
+
+# --------------------------------------------------------------------------- S2 (optional)
+
+
+PACK = json.loads((Path(__file__).parent.parent / "ontologies/hils-results/pack.json").read_text())
+PRIMARY_KEY = {"TestRun": "testRunId", "Anomaly": "anomalyId", "WearForecast": "forecastId"}
+
+
+class FakeS2:
+    """S2 as the typed client sees it: objects, and actions that apply hils-results' own edits."""
+
+    def __init__(self) -> None:
+        self.objects: dict[str, dict[str, dict]] = {}
+        self.links: list[tuple[str, str, str]] = []
+        self.applied: list[tuple[str, dict]] = []
+        self.actions = {a["api_name"]: a for a in PACK["action_types"]}
+
+    def _wire(self, kind: str, key: str) -> dict:
+        t = "2026-12-07T10:00:00Z"
+        return {
+            "object_type": kind,
+            "primary_key": key,
+            "properties": self.objects[kind][key],
+            "version": 1,
+            "created_at": t,
+            "updated_at": t,
+        }
+
+    def request(self, method, path, *, query=None, body=None, headers=None):
+        from s1hils.ontology import S2Error
+
+        parts = [urllib.parse.unquote(x) for x in path.strip("/").split("/")]
+        if method == "GET" and parts[1] == "objects":
+            kind = parts[2]
+            have = self.objects.get(kind, {})
+            if len(parts) == 4:
+                if parts[3] not in have:
+                    raise S2Error(404, "not found")
+                return self._wire(kind, parts[3])
+            keys = sorted(k for k in have if not (query or {}).get("after") or k > query["after"])
+            return [self._wire(kind, k) for k in keys[: (query or {}).get("limit", 100)]]
+        assert method == "POST" and parts[1] == "actions"
+        name, params = parts[2], body["parameters"]
+        self.applied.append((name, params))
+
+        def value(v):
+            if isinstance(v, str) and v.startswith("{{"):
+                return params.get(v.strip("{} ").removeprefix("params."))
+            return v
+
+        for e in self.actions[name]["edits"]:
+            key = value(e["target"])
+            props = {k: value(v) for k, v in e.get("assign", {}).items() if value(v) is not None}
+            have = self.objects.setdefault(e["object_type"], {})
+            if e["op"] == "create_object":
+                assert key not in have, f"{key} exists"
+                have[key] = {PRIMARY_KEY[e["object_type"]]: key, **props}
+            elif e["op"] == "modify_object":
+                have[key].update(props)
+            else:
+                self.links.append((key, e["link_type"], value(e["link_target"])))
+        t = "2026-12-07T10:00:00Z"
+        return {
+            "id": f"x{len(self.applied)}",
+            "action": name,
+            "status": "succeeded",
+            "parameters": params,
+            "actor_type": "service",
+            "actor_id": "svc-s1hils",
+            "created_at": t,
+        }
+
+
+def _recorder():
+    from s1hils.ontology import Ontology
+    from s1hils.s2 import Recorder
+
+    fake = FakeS2()
+    return fake, Recorder(Ontology(fake))
+
+
+ENDED = datetime(2026, 12, 7, 10, 0, tzinfo=UTC)
+
+
+def test_a_failed_run_is_filed_once_with_its_anomalies() -> None:
+    fake, rec = _recorder()
+    run = simulate(SECONDS, seed=43, fault="motor_degradation", onset_s=40)
+    verdict = trained().check(run)
+    assert verdict.anomalies
+    filed = rec.file(run, verdict, ENDED, "file:///bench/run")
+    tr = fake.objects["TestRun"][run.run_id]
+    assert (tr["kind"], tr["status"], tr["verdict"], tr["bench"]) == (
+        "HILS",
+        "COMPLETED",
+        "FAIL",
+        SYSTEM.name,
+    )
+    assert tr["startedAt"] == "2026-12-07T09:58:30.020Z" and "PROPULSION" in tr["verdictNote"]
+    a = fake.objects["Anomaly"][f"{run.run_id}-a1"]
+    assert (a["detector"], a["status"], a["faultClass"]) == ("HILS_MODEL", "OPEN", "REDUCED_GAIN")
+    assert a["title"].startswith("Suspected PROPULSION")
+    assert (f"{run.run_id}-a1", "foundIn", run.run_id) in fake.links
+    assert filed.run and filed.anomalies == [
+        f"{run.run_id}-a{n}" for n in range(1, len(verdict.anomalies) + 1)
+    ]
+
+    n = len(fake.applied)
+    again = rec.file(run, verdict, ENDED)
+    assert len(fake.applied) == n and not again.run and again.already == len(verdict.anomalies)
+    assert "already on record" in again.lines()[0]
+
+
+def test_a_filing_cut_short_is_finished_by_filing_again() -> None:
+    fake, rec = _recorder()
+    run = simulate(SECONDS, seed=43, fault="motor_degradation", onset_s=40)
+    verdict = trained().check(run)
+    rec.file(run, verdict, ENDED)
+    del fake.objects["Anomaly"][f"{run.run_id}-a1"]
+    again = rec.file(run, verdict, ENDED)
+    assert again.anomalies == [f"{run.run_id}-a1"] and not again.run
+
+
+def test_wear_forecasts_are_recorded_updated_and_cleared() -> None:
+    from s1hils.check import Verdict
+    from s1hils.forecast import Forecast
+
+    fake, rec = _recorder()
+    run = simulate(SECONDS, seed=11)
+    fc = Forecast("SENSORS", "baro_altitude", 0.62, 0.04, 9.5, 10)
+    fid = f"{SYSTEM.name}:SENSORS"
+
+    rec.file(run, Verdict("r1", [], None, forecast=[fc]), ENDED)  # type: ignore[arg-type]
+    f = fake.objects["WearForecast"][fid]
+    assert (f["status"], f["acknowledged"], f["runsLeft"], f["lastRunId"]) == ("OPEN", False, 9.5, "r1")
+
+    filed = rec.file(run, Verdict("r2", [], None, forecast=[fc]), ENDED)  # type: ignore[arg-type]
+    assert filed.updated == [fid] and fake.objects["WearForecast"][fid]["lastRunId"] == "r2"
+
+    fault = simulate(SECONDS, seed=43, fault="motor_degradation", onset_s=40)
+    filed = rec.file(fault, trained().check(fault), ENDED)
+    assert not filed.cleared  # a fault run says nothing about the trend
+
+    filed = rec.file(run, Verdict("r3", [], None), ENDED)  # type: ignore[arg-type]
+    assert filed.cleared == [fid] and fake.objects["WearForecast"][fid]["status"] == "CLEARED"
+    filed = rec.file(run, Verdict("r4", [], None), ENDED)  # type: ignore[arg-type]
+    assert not filed.cleared  # a cleared forecast is not cleared again
+
+
+def test_check_runs_without_s2_and_says_so_when_s2_is_away(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    run = simulate(SECONDS, seed=11)
+    run.write(tmp_path / "run")
+    trained().save(tmp_path / "model.npz")
+    assert main(["check", str(tmp_path / "model.npz"), str(tmp_path / "run"), "--no-record"]) == 0
+    code = main(
+        [
+            "check",
+            str(tmp_path / "model.npz"),
+            str(tmp_path / "run"),
+            "--no-record",
+            "--s2",
+            "--s2-token-url",
+            "http://127.0.0.1:9/token",
+        ]
+    )
+    out = capsys.readouterr()
+    assert code == 3 and "PASS" in out.out and out.err.startswith("S2: cannot reach")

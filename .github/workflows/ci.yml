@@ -17,4 +17,12 @@ jobs:
       - run: uv python install 3.13
       - run: make lint
       - run: make test
+      # The results policy builds on S2's common rules: read them from S2's main.
+      - uses: actions/checkout@v7
+        with:
+          repository: veerendra-saraswathi/S2
+          ref: main
+          path: .s2
+          sparse-checkout: policies
+      - run: make test-policy S2_DIR=.s2
       # The learning curve takes minutes, so CI does not rerun it: make eval, and commit docs/results.
