@@ -114,6 +114,24 @@ reference and clears the history, for after maintenance.
 **Limit.** Wear is visible only when it moves faster than healthy runs vary. Battery runs on
 the bench vary by about 0.4 in drift, so battery wear is not forecast before it fails.
 
+## The GUI
+
+`gui.py` is a small server built on the standard library's `http.server`. The pages are
+built on the server as HTML and SVG. The live page alone uses a few lines of script, to ask
+for new events each second. Each live run gets a background thread running `live.watch`,
+started the first time its page is opened. Verdicts are cached by the run's and the model's
+file times.
+
+It only reads. Learning changes what counts as normal, recording changes the wear trend, and
+retaking the reference resets it. Each of these should be someone's deliberate step, not the
+side effect of opening a page. Run names are looked up among the runs directory's own
+children, so a page cannot reach any other file.
+
+The wear chart has a line per subsystem: in each run, its channel with the largest drift. A
+run fails at the dashed ±1 lines. Subsystems take the reference palette's categorical
+colours in a fixed order, with separate light and dark steps. Each line is labelled at its
+end and in the legend, each point has a tooltip, and the table below gives the latest values.
+
 ## Learning without labels
 
 `learn` checks an unlabelled run before learning it, and learns it as healthy only if it

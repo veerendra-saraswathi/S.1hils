@@ -4,6 +4,8 @@
                "faults": [{"class", "origin", "onset_s"}]  (absent or [] for a healthy run;
                a run whose faults are not known has no "faults" key)
     data.csv   one row per sample: t (seconds from the start), then every channel
+    done       an empty file, once the run is complete (live.py, gui.py: without it, a run
+               written to in the last few seconds is taken to be still recording)
 
 The faults are labels for learning fault classes and for evaluation. Detection never reads them.
 """
@@ -51,6 +53,7 @@ class Run:
         with (directory / "data.csv").open("w", newline="") as f:
             f.write(self.header_line())
             f.writelines(self.rows(0, len(self.t)))
+        (directory / "done").touch()
 
     def write_head(self, directory: Path) -> None:
         directory.mkdir(parents=True, exist_ok=True)

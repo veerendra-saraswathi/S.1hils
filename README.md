@@ -42,6 +42,9 @@ how it finds where a fault began, not only that one happened.
 - **Pass/fail and a report.** `check` exits with status 1 on FAIL. It writes one
   self-contained HTML page: a strip per subsystem against its threshold, plus a table of
   anomalies.
+- **A bench GUI.** `s1hils serve MODEL RUNS` serves a local web page with the runs and their
+  verdicts, each run's report, the wear trend as a chart, and runs being recorded, checked
+  live. It only reads, and by default only this machine can open it.
 
 See [docs/design.md](docs/design.md) for how it works and why.
 
@@ -98,6 +101,7 @@ make test        # the tests
 make demo        # learn 6 healthy bench runs, then check a run with a degrading motor
 make live-demo   # the same, checked live while the bench writes it (at 10x speed)
 make wear-demo   # a barometer wearing run after run, until the forecast and then the failure
+make gui         # the GUI on the wear demo's runs: http://127.0.0.1:8770/ (run wear-demo first)
 make eval        # the learning curve, live alerts and wear campaigns (about 7 minutes)
 ```
 
@@ -137,10 +141,29 @@ A run is a directory holding `run.json` (the system description and, when known,
 faults) and `data.csv` (t, then one column per channel); see `run.py`. To use your own bench,
 write runs in that form with your own system description. A recorder that appends whole
 lines to `data.csv` as it goes can be watched live. Fault labels are used only to learn
-classes and to evaluate. Detection never reads them.
+classes and to evaluate. Detection never reads them. A recorder should create an empty
+`done` file when a run is complete. Until then, the GUI takes a run written to in the last
+15 seconds to be still recording.
+
+### The GUI
+
+```bash
+uv run s1hils serve var/model.npz var/runs          # then open http://127.0.0.1:8770/
+```
+
+| Page | What it shows |
+|---|---|
+| `/` | The runs, newest first, with each verdict, what was found and any label; the model's state; any wear forecast |
+| `/run/NAME` | The run's report |
+| `/wear` | Each subsystem's drift across the checked runs against the ±1 limits, with the forecast |
+| `/live/NAME` | A run being recorded: each anomaly as it is confirmed, then the verdict |
+
+The GUI never learns a run, records its drift or retakes the reference. Those stay deliberate
+steps on the command line, so anyone can open the pages without changing the model. When the
+model file changes, the next page load reloads it. It uses only Python's standard library,
+fetches nothing from the internet, and listens on 127.0.0.1 unless `--host` says otherwise.
 
 ## Not yet
 
-- A GUI.
 - An adapter to publish verdicts to the Samanvaya platform. It will be optional; S.1hils runs
   without it.

@@ -18,6 +18,9 @@ s1hils watch MODEL DIR [--idle S] [--report FILE] [--json] [--no-record]
     then the verdict when the run ends (DIR/done, or --idle S with no new rows)
 s1hils reference MODEL
     measure wear from the model as it now stands (after maintenance), and forget the trend
+s1hils serve MODEL RUNS [--port N] [--host H]
+    the bench GUI, a local web page: the runs in RUNS with their verdicts, the wear trend,
+    and runs being recorded, checked live (gui.py). It only reads
 s1hils eval [--out DIR] [--steps N]
     the learning curve, live alerts and wear forecasts on bench runs (evaluate.py)
 """
@@ -153,6 +156,20 @@ def _verdict(verdict: Verdict, args: argparse.Namespace, indent: int | None = 2)
     return 0 if verdict.passed else 1
 
 
+def _serve(args: argparse.Namespace) -> int:
+    from .gui import serve
+
+    server = serve(Path(args.model), Path(args.runs), args.host, args.port)
+    print(f"s1hils: http://{args.host}:{server.server_address[1]}/  (Ctrl-C to stop)", flush=True)
+    try:
+        server.serve_forever()
+    except KeyboardInterrupt:
+        pass
+    finally:
+        server.server_close()
+    return 0
+
+
 def _eval(args: argparse.Namespace) -> int:
     from .evaluate import curve, write
 
@@ -218,6 +235,13 @@ def main(argv: list[str] | None = None) -> int:
     ref = sub.add_parser("reference", help="measure wear from now on (after maintenance)")
     ref.add_argument("model")
     ref.set_defaults(func=_reference)
+
+    g = sub.add_parser("serve", help="the bench GUI, a local web page")
+    g.add_argument("model")
+    g.add_argument("runs", help="the directory the bench writes its runs to")
+    g.add_argument("--port", type=int, default=8770)
+    g.add_argument("--host", default="127.0.0.1", help="127.0.0.1: this machine only")
+    g.set_defaults(func=_serve)
 
     e = sub.add_parser("eval", help="the learning curve on bench runs")
     e.add_argument("--out", default="var/eval")
