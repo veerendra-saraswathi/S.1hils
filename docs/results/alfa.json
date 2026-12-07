@@ -7,10 +7,10 @@
    "origin": "ENGINE",
    "onset_s": 116.22,
    "detected": true,
-   "delay_s": 0.38,
+   "delay_s": 0.28,
    "found_origin": "ENGINE",
    "found_class": "engine_failure",
-   "early": 1,
+   "early": 0,
    "false_alarm_s": 114.22
   },
   {
@@ -20,10 +20,10 @@
    "origin": "ENGINE",
    "onset_s": 73.37,
    "detected": true,
-   "delay_s": 0.43,
+   "delay_s": 0.33,
    "found_origin": "ENGINE",
    "found_class": "engine_failure",
-   "early": 1,
+   "early": 0,
    "false_alarm_s": 71.37
   },
   {
@@ -33,8 +33,8 @@
    "origin": "ENGINE",
    "onset_s": 116.31,
    "detected": true,
-   "delay_s": 1.19,
-   "found_origin": "ENGINE",
+   "delay_s": 0.69,
+   "found_origin": "AIRFRAME",
    "found_class": "engine_failure",
    "early": 3,
    "false_alarm_s": 114.31
@@ -49,7 +49,7 @@
    "delay_s": null,
    "found_origin": null,
    "found_class": null,
-   "early": 2,
+   "early": 0,
    "false_alarm_s": 29.900000000000002
   },
   {
@@ -72,10 +72,10 @@
    "origin": "ENGINE",
    "onset_s": 122.91,
    "detected": true,
-   "delay_s": 11.89,
+   "delay_s": 11.49,
    "found_origin": "ENGINE",
    "found_class": "engine_failure",
-   "early": 1,
+   "early": 0,
    "false_alarm_s": 120.91
   },
   {
@@ -85,10 +85,10 @@
    "origin": "ENGINE",
    "onset_s": 116.79,
    "detected": true,
-   "delay_s": 0.41,
+   "delay_s": 0.31,
    "found_origin": "ENGINE",
    "found_class": "engine_failure",
-   "early": 2,
+   "early": 0,
    "false_alarm_s": 114.79
   },
   {
@@ -98,7 +98,7 @@
    "origin": "ENGINE",
    "onset_s": 91.55,
    "detected": true,
-   "delay_s": 0.65,
+   "delay_s": 0.55,
    "found_origin": "ENGINE",
    "found_class": "engine_failure",
    "early": 2,
@@ -114,7 +114,7 @@
    "delay_s": null,
    "found_origin": null,
    "found_class": null,
-   "early": 2,
+   "early": 0,
    "false_alarm_s": 78.60000000000001
   },
   {
@@ -127,7 +127,7 @@
    "delay_s": 0.46,
    "found_origin": "ENGINE",
    "found_class": "engine_failure",
-   "early": 2,
+   "early": 0,
    "false_alarm_s": 114.94
   },
   {
@@ -138,7 +138,7 @@
    "onset_s": 87.58,
    "detected": true,
    "delay_s": 0.32,
-   "found_origin": "AILERONS",
+   "found_origin": "ENGINE",
    "found_class": "engine_failure",
    "early": 0,
    "false_alarm_s": 85.58
@@ -153,7 +153,7 @@
    "delay_s": 0.27,
    "found_origin": "ENGINE",
    "found_class": "engine_failure",
-   "early": 2,
+   "early": 0,
    "false_alarm_s": 131.33
   },
   {
@@ -166,7 +166,7 @@
    "delay_s": 0.47,
    "found_origin": "ENGINE",
    "found_class": "engine_failure",
-   "early": 1,
+   "early": 0,
    "false_alarm_s": 88.13
   },
   {
@@ -176,7 +176,7 @@
    "origin": "ENGINE",
    "onset_s": 103.5,
    "detected": true,
-   "delay_s": 2.4,
+   "delay_s": 1.8,
    "found_origin": "ENGINE",
    "found_class": "engine_failure",
    "early": 0,
@@ -215,7 +215,7 @@
    "origin": "ENGINE",
    "onset_s": 49.81,
    "detected": true,
-   "delay_s": 0.59,
+   "delay_s": 0.49,
    "found_origin": "ENGINE",
    "found_class": "engine_failure",
    "early": 0,
@@ -241,9 +241,9 @@
    "origin": "ELEVATOR",
    "onset_s": 117.62,
    "detected": true,
-   "delay_s": 2.18,
+   "delay_s": 2.08,
    "found_origin": "AIRFRAME",
-   "found_class": null,
+   "found_class": "elevator_failure",
    "early": 0,
    "false_alarm_s": 115.62
   },
@@ -267,9 +267,9 @@
    "origin": "ELEVATOR",
    "onset_s": 63.2,
    "detected": true,
-   "delay_s": 10.1,
+   "delay_s": 10.0,
    "found_origin": "ELEVATOR",
-   "found_class": null,
+   "found_class": "elevator_failure",
    "early": 0,
    "false_alarm_s": 61.2
   },
@@ -293,7 +293,7 @@
    "origin": "RUDDER",
    "onset_s": 55.17,
    "detected": true,
-   "delay_s": -0.07,
+   "delay_s": -0.17,
    "found_origin": "RUDDER",
    "found_class": "rudder_failure",
    "early": 0,
@@ -387,7 +387,7 @@
    "delay_s": null,
    "found_origin": null,
    "found_class": null,
-   "early": 1,
+   "early": 0,
    "false_alarm_s": 66.60000000000001
   },
   {
@@ -400,7 +400,7 @@
    "delay_s": 0.55,
    "found_origin": "AILERONS",
    "found_class": null,
-   "early": 1,
+   "early": 0,
    "false_alarm_s": 149.95
   },
   {
@@ -413,7 +413,7 @@
    "delay_s": null,
    "found_origin": null,
    "found_class": null,
-   "early": 2,
+   "early": 0,
    "false_alarm_s": 72.2
   },
   {
@@ -452,7 +452,7 @@
    "delay_s": null,
    "found_origin": null,
    "found_class": null,
-   "early": 2,
+   "early": 1,
    "false_alarm_s": 89.30000000000001
   },
   {
@@ -475,7 +475,7 @@
    "origin": "ENGINE",
    "onset_s": 49.13,
    "detected": true,
-   "delay_s": 0.37,
+   "delay_s": 0.27,
    "found_origin": "ENGINE",
    "found_class": "engine_failure",
    "early": 0,
@@ -488,10 +488,10 @@
    "origin": "ENGINE",
    "onset_s": 100.11,
    "detected": true,
-   "delay_s": 1.99,
+   "delay_s": 1.79,
    "found_origin": "ENGINE",
    "found_class": "engine_failure",
-   "early": 2,
+   "early": 0,
    "false_alarm_s": 98.11
   },
   {
@@ -501,7 +501,7 @@
    "origin": "ENGINE",
    "onset_s": 75.83,
    "detected": true,
-   "delay_s": 2.57,
+   "delay_s": 0.37,
    "found_origin": "ENGINE",
    "found_class": "engine_failure",
    "early": 0,
@@ -513,10 +513,10 @@
    "fault": "engine_failure",
    "origin": "ENGINE",
    "onset_s": 103.91,
-   "detected": false,
-   "delay_s": null,
-   "found_origin": null,
-   "found_class": null,
+   "detected": true,
+   "delay_s": 9.99,
+   "found_origin": "ENGINE",
+   "found_class": "engine_failure",
    "early": 0,
    "false_alarm_s": 101.91
   },
@@ -527,7 +527,7 @@
    "origin": "ENGINE",
    "onset_s": 111.06,
    "detected": true,
-   "delay_s": 1.84,
+   "delay_s": 0.24,
    "found_origin": "ENGINE",
    "found_class": "engine_failure",
    "early": 2,
@@ -543,7 +543,7 @@
    "delay_s": 0.24,
    "found_origin": "ENGINE",
    "found_class": "engine_failure",
-   "early": 0,
+   "early": 1,
    "false_alarm_s": 98.26
   },
   {
@@ -553,7 +553,7 @@
    "origin": "ENGINE",
    "onset_s": 98.02,
    "detected": true,
-   "delay_s": 0.48,
+   "delay_s": 0.38,
    "found_origin": "ENGINE",
    "found_class": "engine_failure",
    "early": 0,
@@ -610,7 +610,7 @@
    "delay_s": 0.18,
    "found_origin": "ENGINE",
    "found_class": "engine_failure",
-   "early": 5,
+   "early": 3,
    "false_alarm_s": 114.22
   },
   {
@@ -623,7 +623,7 @@
    "delay_s": 0.33,
    "found_origin": "ENGINE",
    "found_class": "engine_failure",
-   "early": 1,
+   "early": 0,
    "false_alarm_s": 71.37
   },
   {
@@ -633,10 +633,10 @@
    "origin": "ENGINE",
    "onset_s": 116.31,
    "detected": true,
-   "delay_s": 1.19,
+   "delay_s": 0.69,
    "found_origin": "ENGINE",
    "found_class": "engine_failure",
-   "early": 4,
+   "early": 3,
    "false_alarm_s": 114.31
   },
   {
@@ -649,7 +649,7 @@
    "delay_s": null,
    "found_origin": null,
    "found_class": null,
-   "early": 2,
+   "early": 0,
    "false_alarm_s": 29.900000000000002
   },
   {
@@ -659,10 +659,10 @@
    "origin": "ENGINE",
    "onset_s": 113.75,
    "detected": true,
-   "delay_s": 2.95,
+   "delay_s": -1.35,
    "found_origin": "ENGINE",
    "found_class": "engine_failure",
-   "early": 3,
+   "early": 1,
    "false_alarm_s": 111.75
   },
   {
@@ -675,7 +675,7 @@
    "delay_s": 0.19,
    "found_origin": "ENGINE",
    "found_class": "engine_failure",
-   "early": 1,
+   "early": 0,
    "false_alarm_s": 120.91
   },
   {
@@ -688,7 +688,7 @@
    "delay_s": 0.11,
    "found_origin": "ENGINE",
    "found_class": "engine_failure",
-   "early": 6,
+   "early": 4,
    "false_alarm_s": 114.79
   },
   {
@@ -701,7 +701,7 @@
    "delay_s": 0.35,
    "found_origin": "ENGINE",
    "found_class": "engine_failure",
-   "early": 7,
+   "early": 4,
    "false_alarm_s": 89.55
   },
   {
@@ -714,7 +714,7 @@
    "delay_s": null,
    "found_origin": null,
    "found_class": null,
-   "early": 3,
+   "early": 1,
    "false_alarm_s": 78.60000000000001
   },
   {
@@ -727,7 +727,7 @@
    "delay_s": 0.26,
    "found_origin": "ENGINE",
    "found_class": "engine_failure",
-   "early": 4,
+   "early": 2,
    "false_alarm_s": 114.94
   },
   {
@@ -740,7 +740,7 @@
    "delay_s": 0.32,
    "found_origin": "ENGINE",
    "found_class": "engine_failure",
-   "early": 2,
+   "early": 0,
    "false_alarm_s": 85.58
   },
   {
@@ -753,7 +753,7 @@
    "delay_s": 0.17,
    "found_origin": "ENGINE",
    "found_class": "engine_failure",
-   "early": 2,
+   "early": 1,
    "false_alarm_s": 131.33
   },
   {
@@ -766,7 +766,7 @@
    "delay_s": 0.37,
    "found_origin": "ENGINE",
    "found_class": "engine_failure",
-   "early": 2,
+   "early": 1,
    "false_alarm_s": 88.13
   },
   {
@@ -776,7 +776,7 @@
    "origin": "ENGINE",
    "onset_s": 103.5,
    "detected": true,
-   "delay_s": 8.0,
+   "delay_s": 7.5,
    "found_origin": "ELEVATOR",
    "found_class": "engine_failure",
    "early": 0,
@@ -802,7 +802,7 @@
    "origin": "ENGINE",
    "onset_s": 104.5,
    "detected": true,
-   "delay_s": 0.5,
+   "delay_s": 0.3,
    "found_origin": "ENGINE",
    "found_class": "engine_failure",
    "early": 0,
@@ -815,7 +815,7 @@
    "origin": "ENGINE",
    "onset_s": 49.81,
    "detected": true,
-   "delay_s": 2.69,
+   "delay_s": 0.49,
    "found_origin": "ELEVATOR",
    "found_class": "engine_failure",
    "early": 0,
@@ -841,7 +841,7 @@
    "origin": "ELEVATOR",
    "onset_s": 117.62,
    "detected": true,
-   "delay_s": 2.18,
+   "delay_s": 2.08,
    "found_origin": "AIRFRAME",
    "found_class": null,
    "early": 0,
@@ -867,8 +867,8 @@
    "origin": "ELEVATOR",
    "onset_s": 63.2,
    "detected": true,
-   "delay_s": 10.0,
-   "found_origin": "ELEVATOR",
+   "delay_s": 9.8,
+   "found_origin": "ENGINE",
    "found_class": null,
    "early": 0,
    "false_alarm_s": 61.2
@@ -893,7 +893,7 @@
    "origin": "RUDDER",
    "onset_s": 55.17,
    "detected": true,
-   "delay_s": -0.07,
+   "delay_s": -0.17,
    "found_origin": "RUDDER",
    "found_class": null,
    "early": 0,
@@ -987,7 +987,7 @@
    "delay_s": null,
    "found_origin": null,
    "found_class": null,
-   "early": 1,
+   "early": 0,
    "false_alarm_s": 66.60000000000001
   },
   {
@@ -1000,7 +1000,7 @@
    "delay_s": 0.55,
    "found_origin": "AILERONS",
    "found_class": null,
-   "early": 1,
+   "early": 0,
    "false_alarm_s": 149.95
   },
   {
@@ -1013,7 +1013,7 @@
    "delay_s": null,
    "found_origin": null,
    "found_class": null,
-   "early": 2,
+   "early": 0,
    "false_alarm_s": 72.2
   },
   {
@@ -1023,10 +1023,10 @@
    "origin": "AILERONS",
    "onset_s": 73.13,
    "detected": true,
-   "delay_s": 3.87,
+   "delay_s": 3.77,
    "found_origin": "AILERONS",
-   "found_class": null,
-   "early": 1,
+   "found_class": "aileron_failure",
+   "early": 0,
    "false_alarm_s": 71.13
   },
   {
@@ -1036,7 +1036,7 @@
    "origin": "AILERONS",
    "onset_s": 72.09,
    "detected": true,
-   "delay_s": 4.31,
+   "delay_s": 4.21,
    "found_origin": "AILERONS",
    "found_class": "aileron_failure+rudder_failure",
    "early": 0,
@@ -1052,7 +1052,7 @@
    "delay_s": null,
    "found_origin": null,
    "found_class": null,
-   "early": 2,
+   "early": 1,
    "false_alarm_s": 89.30000000000001
   },
   {
@@ -1078,7 +1078,7 @@
    "delay_s": 2.67,
    "found_origin": "ENGINE",
    "found_class": "engine_failure",
-   "early": 1,
+   "early": 0,
    "false_alarm_s": 47.13
   },
   {
@@ -1091,7 +1091,7 @@
    "delay_s": 2.29,
    "found_origin": "ENGINE",
    "found_class": "engine_failure",
-   "early": 2,
+   "early": 0,
    "false_alarm_s": 98.11
   },
   {
@@ -1101,10 +1101,10 @@
    "origin": "ENGINE",
    "onset_s": 75.83,
    "detected": true,
-   "delay_s": 3.97,
+   "delay_s": 3.87,
    "found_origin": "ENGINE",
    "found_class": "engine_failure",
-   "early": 1,
+   "early": 0,
    "false_alarm_s": 73.83
   },
   {
@@ -1127,10 +1127,10 @@
    "origin": "ENGINE",
    "onset_s": 111.06,
    "detected": true,
-   "delay_s": 3.24,
+   "delay_s": 3.04,
    "found_origin": "ELEVATOR",
    "found_class": "engine_failure",
-   "early": 0,
+   "early": 1,
    "false_alarm_s": 109.06
   },
   {
@@ -1140,10 +1140,10 @@
    "origin": "ENGINE",
    "onset_s": 100.26,
    "detected": true,
-   "delay_s": 0.24,
-   "found_origin": "ENGINE",
+   "delay_s": -0.86,
+   "found_origin": "AIRFRAME",
    "found_class": "engine_failure",
-   "early": 1,
+   "early": 3,
    "false_alarm_s": 98.26
   },
   {
@@ -1153,10 +1153,10 @@
    "origin": "ENGINE",
    "onset_s": 98.02,
    "detected": true,
-   "delay_s": 0.58,
+   "delay_s": 0.48,
    "found_origin": "ENGINE",
    "found_class": "engine_failure",
-   "early": 0,
+   "early": 1,
    "false_alarm_s": 96.02
   },
   {
@@ -1165,11 +1165,11 @@
    "fault": "engine_failure",
    "origin": "ENGINE",
    "onset_s": 101.3,
-   "detected": false,
-   "delay_s": null,
-   "found_origin": null,
+   "detected": true,
+   "delay_s": 1.5,
+   "found_origin": "AIRFRAME",
    "found_class": null,
-   "early": 0,
+   "early": 1,
    "false_alarm_s": 99.3
   },
   {
@@ -1180,9 +1180,9 @@
    "onset_s": 102.3,
    "detected": true,
    "delay_s": 0.2,
-   "found_origin": "ENGINE",
+   "found_origin": "AIRFRAME",
    "found_class": "engine_failure",
-   "early": 1,
+   "early": 2,
    "false_alarm_s": 100.3
   },
   {

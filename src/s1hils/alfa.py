@@ -21,6 +21,10 @@ outputs at about 3 Hz, both interpolated onto one grid):
     AILERONS   the left and right aileron outputs
     AIRFRAME   how the aircraft responds: roll, pitch, climb rate, groundspeed
 
+Each flight starts as the autopilot takes a new guided setpoint. The first SETTLE_S seconds,
+while it settles, are not judged (milestone 7, chosen on the development days only:
+docs/results/alfa-protocol.md).
+
 Each output is learned from the commands and the measured response. The firmware injects a
 fault at the output, so a fault breaks that relation first, and its subsystem should be named
 as the origin. The outputs are not declared dynamic: an output learned from its own last value
@@ -40,6 +44,7 @@ fault. Fault classes are learned from the other flights' labelled faults, as `le
 from __future__ import annotations
 
 import csv
+import dataclasses
 import json
 import re
 from dataclasses import dataclass, field
@@ -52,6 +57,8 @@ from .run import Run
 from .system import System
 
 RATE_HZ = 10.0
+SETTLE_S = 20.0
+HELD_OUT = "2018-10"  # days held out while SETTLE_S was chosen (docs/results/alfa-protocol.md)
 MARGIN_S = 2.0  # healthy data stops this long before a fault
 MIN_S = 20.0  # shorter healthy stretches are not learned
 
@@ -75,7 +82,9 @@ SYSTEM = System(
     },
     exogenous=["roll_cmd", "pitch_cmd", "alt_error"],
     dynamic=["roll", "pitch", "climb", "groundspeed"],
+    settle_s=SETTLE_S,
 )
+UNSETTLED = dataclasses.replace(SYSTEM, settle_s=0.0)  # as milestone 6 measured it
 
 # ArduPlane's servo outputs on this aircraft (rc-out channels, from 0)
 SERVO = {"elevator_out": 1, "throttle_out": 2, "rudder_out": 3, "aileron_left_out": 4, "aileron_right_out": 5}
@@ -107,7 +116,7 @@ def day(name: str) -> str:
     return m.group(1) if m else ""
 
 
-def read_flight(directory: Path) -> Run:
+def read_flight(directory: Path, system: System = SYSTEM) -> Run:
     """One ALFA flight (a directory of processed CSVs) as a run, its fault labelled."""
     t_nav, (roll_cmd, roll) = _series(
         directory, "mavros-nav_info-roll", ["field.commanded", "field.measured"]
@@ -160,7 +169,7 @@ def read_flight(directory: Path) -> Run:
         "flight": directory.name,
         "day": day(directory.name),
     }
-    return Run(directory.name.removeprefix("carbonZ_"), SYSTEM, grid, data, faults, meta)
+    return Run(directory.name.removeprefix("carbonZ_"), system, grid, data, faults, meta)
 
 
 def flights(processed: Path) -> list[Path]:
@@ -294,10 +303,23 @@ class Summary:
         ]
 
 
+def held_out(processed: Path) -> list[str]:
+    """The held-out days' flights, before (as milestone 6) and with settling, each learned from
+    every other day."""
+    lines = [
+        f"held out: the {HELD_OUT} flights, each learned from every other day (development days included)"
+    ]
+    for label, system in (("before (settle_s 0)", UNSETTLED), (f"with settle_s {SETTLE_S:g}", SYSTEM)):
+        runs = [read_flight(d, system) for d in flights(processed)]
+        outcomes = [o for o in evaluate(runs, "day") if o.day.startswith(HELD_OUT)]
+        lines += [f"{label}:", *("  " + ln for ln in Summary.of("day", outcomes).lines()[1:])]
+    return lines
+
+
 def write(processed: Path, out: Path) -> list[Summary]:
     runs = [read_flight(d) for d in flights(processed)]
     out.mkdir(parents=True, exist_ok=True)
-    report, summaries, detail = [], [], {}
+    report, summaries, detail = [*held_out(processed), ""], [], {}
     for by in ("flight", "day"):
         outcomes = evaluate(runs, by)
         s = Summary.of(by, outcomes)

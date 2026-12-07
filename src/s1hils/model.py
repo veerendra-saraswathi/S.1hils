@@ -61,6 +61,14 @@ def design(run: Run, channel: str) -> tuple[np.ndarray, np.ndarray]:
     return np.column_stack(cols), run.data[channel][start:]
 
 
+def settled(system: System, t: np.ndarray, t0: float, z: np.ndarray) -> np.ndarray:
+    """z with the samples before the system has settled (system.settle_s from the run's start
+    at t0) set to 0: not judged, and not carried into the smoothed score after them."""
+    if not system.settle_s:
+        return z
+    return np.where(t - t0 < system.settle_s, 0.0, z)
+
+
 def smooth(z2: np.ndarray, rate_hz: float, acc: float = 1.0) -> np.ndarray:
     """Exponential average of z squared over about SMOOTH_S seconds, from `acc` (where the
     average stood before z2: 1 at the start of a run). It looks only backwards, as do the
@@ -184,6 +192,9 @@ class Model:
         for ch, r in self.reference.items():
             x, y = design(run, ch)
             z = (y - x @ r.beta) / r.scale
+            t = run.t[max(LAGS) :]
+            if self.system.settle_s and (t - run.t[0] >= self.system.settle_s).any():
+                z = z[t - run.t[0] >= self.system.settle_s]
             held = np.empty_like(z)
             acc = 0.0
             for i, v in enumerate(z):
@@ -211,7 +222,7 @@ class Model:
         start = max(LAGS)
         z, score = {}, {}
         for ch in self.system.judged:
-            z[ch] = self.z(run, ch)
+            z[ch] = settled(self.system, run.t[start:], run.t[0], self.z(run, ch))
             score[ch] = smooth(z[ch] ** 2, self.system.rate_hz)
         return Scores(run, run.t[start:], z, score, self.thresholds())
 
