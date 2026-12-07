@@ -63,6 +63,23 @@ For each channel it holds:
 Labelled fault runs give each class a centroid. An anomaly gets the class with the highest
 cosine similarity, or "unknown" if no similarity reaches 0.6.
 
+## Live
+
+The features use the current sample and the 3 before it, and the score is an average that
+only looks back, so a run's scores up to any moment do not depend on what comes after.
+`live.py` therefore scores each batch of new rows on its own: it carries over the last 3 rows
+and the score's running average, and the result matches scoring the whole run to rounding.
+
+After each batch it runs the same anomaly finding (`detect.find`) on the run so far. An
+anomaly found then is also found in the finished run: a stretch that has qualified stays
+qualified as the run goes on. The alert comes when the stretch qualifies, that is, once it
+has lasted 0.5 s and reached 1.5× its threshold. Origin and class can change as more of the
+anomaly is seen, and each change is reported. The verdict at the end is the finished run's
+check.
+
+`follow` reads `data.csv` as it grows, a whole line at a time. A run ends at `done` or after
+an idle time.
+
 ## Learning without labels
 
 `learn` checks an unlabelled run before learning it, and learns it as healthy only if it

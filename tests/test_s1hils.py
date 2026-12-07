@@ -230,3 +230,78 @@ def test_the_command_line(tmp_path: Path, capsys: pytest.CaptureFixture[str]) ->
     out = json.loads(capsys.readouterr().out)
     assert out["verdict"] == "FAIL" and out["anomalies"][0]["origin"] == "SENSORS"
     assert report.read_text().startswith("<!DOCTYPE html>")
+
+
+# --------------------------------------------------------------------------- live
+
+
+def _feed_in_chunks(det: Detector, run: Run, sizes: list[int]):
+    from s1hils.live import LiveCheck
+
+    live = LiveCheck(det, run.system, run.run_id)
+    events, a, k = [], 0, 0
+    while a < len(run.t):
+        b = a + sizes[k % len(sizes)]
+        events += live.feed(run.t[a:b], {ch: v[a:b] for ch, v in run.data.items()})
+        a, k = b, k + 1
+    return live, events
+
+
+@pytest.mark.parametrize("fault", [None, "baro_drift", "control_delay"])
+def test_checking_live_gives_the_same_scores_as_checking_the_finished_run(fault: str | None) -> None:
+    det = trained()
+    run = simulate(SECONDS, seed=503, fault=fault, onset_s=40)
+    live, events = _feed_in_chunks(det, run, [1, 2, 3, 50, 7, 128])
+    offline = det.check(run)
+    for ch in SYSTEM.judged:
+        np.testing.assert_allclose(live.scores().score[ch], offline.scores.score[ch], rtol=1e-9, atol=1e-9)
+    assert live.verdict().to_dict() == offline.to_dict()
+    began = [e for e in events if e.kind == "began"]
+    assert len(began) == len(offline.anomalies)
+    for e, a in zip(began, offline.anomalies):
+        assert e.start_s == a.start_s and a.start_s <= e.at_s <= a.start_s + 5
+
+
+def test_a_fault_is_reported_live_soon_after_it_begins() -> None:
+    run = simulate(SECONDS, seed=504, fault="imu_bias", onset_s=40, severity=0.8)
+    _, events = _feed_in_chunks(trained(), run, [5])  # 0.1 s at a time
+    (began,) = [e for e in events if e.kind == "began"]
+    assert 40 <= began.at_s <= 45 and began.origin == "SENSORS" and began.fault_class == "imu_bias"
+
+
+def test_following_a_run_reads_only_whole_lines(tmp_path: Path) -> None:
+    from s1hils.live import follow
+
+    run = simulate(1, seed=5)
+    run.write_head(tmp_path)
+    rows = run.rows(0, 10)
+    (tmp_path / "data.csv").write_text(run.header_line() + "".join(rows[:4]) + rows[4][:7])
+    stream = follow(tmp_path, idle_s=0.3, poll_s=0.01)
+    head, _ = next(stream)
+    assert head["run_id"] == run.run_id
+    cols, got = next(stream)
+    assert cols["columns"][0] == "t" and len(got) == 4
+    with (tmp_path / "data.csv").open("a", newline="") as f:
+        f.write(rows[4][7:] + "".join(rows[5:]))
+    (tmp_path / "done").touch()
+    _, got = next(stream)
+    np.testing.assert_allclose(got[:, 0], run.t[4:10])
+    assert list(stream) == []
+
+
+def test_watching_a_run_as_it_is_recorded(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    import threading
+
+    from s1hils.live import replay
+
+    det = trained()
+    model = tmp_path / "m.npz"
+    det.save(model)
+    run = simulate(SECONDS, seed=505, fault="payload_shift", onset_s=40)
+    writer = threading.Thread(target=replay, args=(run, tmp_path / "live", 200.0))
+    writer.start()
+    status = main(["watch", str(model), str(tmp_path / "live"), "--json", "--idle", "5"])
+    writer.join()
+    lines = [json.loads(ln) for ln in capsys.readouterr().out.splitlines()]
+    assert status == 1 and lines[0]["kind"] == "began" and lines[0]["origin"] == "AIRFRAME"
+    assert lines[-1] == det.check(run).to_dict()

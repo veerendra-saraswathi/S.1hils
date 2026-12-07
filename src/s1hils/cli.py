@@ -19,13 +19,18 @@ import sys
 from pathlib import Path
 
 from .bench import FAULTS, simulate
-from .check import Detector
+from .check import Detector, Verdict
 from .run import Run
 
 
 def _bench(args: argparse.Namespace) -> int:
     run = simulate(args.seconds, args.seed, args.fault, args.onset, args.severity)
-    run.write(Path(args.out))
+    if args.live:
+        from .live import replay
+
+        replay(run, Path(args.out), args.speed)
+    else:
+        run.write(Path(args.out))
     what = "healthy" if not run.faults else f"{run.faults[0]['class']} from {run.faults[0]['onset_s']} s"
     print(f"{args.out}: {run.run_id}, {run.seconds:.0f} s, {what}")
     return 0
@@ -48,16 +53,42 @@ def _learn(args: argparse.Namespace) -> int:
     return 1 if refused else 0
 
 
+def _replay(args: argparse.Namespace) -> int:
+    from .live import replay
+
+    run = Run.read(Path(args.run))
+    replay(run, Path(args.out), args.speed)
+    print(f"{args.out}: {run.run_id}, {run.seconds:.0f} s, replayed")
+    return 0
+
+
+def _watch(args: argparse.Namespace) -> int:
+    from .live import Event, watch
+
+    det = Detector.load(Path(args.model))
+    verdict = None
+    for item in watch(det, Path(args.dir), args.idle):
+        if isinstance(item, Event):
+            print(json.dumps(item.to_dict()) if args.json else item.line(), flush=True)
+        else:
+            verdict = item
+    assert verdict is not None
+    return _verdict(verdict, args, indent=None)  # with --json: one JSON line, after the events
+
+
 def _check(args: argparse.Namespace) -> int:
     det = Detector.load(Path(args.model))
-    verdict = det.check(Run.read(Path(args.run)))
+    return _verdict(det.check(Run.read(Path(args.run))), args)
+
+
+def _verdict(verdict: Verdict, args: argparse.Namespace, indent: int | None = 2) -> int:
     if args.report:
         from .report import render
 
         Path(args.report).parent.mkdir(parents=True, exist_ok=True)
         Path(args.report).write_text(render(verdict))
     if args.json:
-        print(json.dumps(verdict.to_dict(), indent=2))
+        print(json.dumps(verdict.to_dict(), indent=indent))
     else:
         print(f"{verdict.run_id}: {'PASS' if verdict.passed else 'FAIL'}")
         for a in verdict.anomalies:
@@ -97,7 +128,25 @@ def main(argv: list[str] | None = None) -> int:
     b.add_argument("--seconds", type=float, default=120)
     b.add_argument("--onset", type=float)
     b.add_argument("--severity", type=float)
+    b.add_argument("--live", action="store_true", help="write the run as it goes, as a bench recorder would")
+    b.add_argument("--speed", type=float, default=1.0, help="with --live: times real time")
     b.set_defaults(func=_bench)
+
+    r = sub.add_parser("replay", help="write a recorded run as it was recorded")
+    r.add_argument("run")
+    r.add_argument("--out", required=True)
+    r.add_argument("--speed", type=float, default=1.0, help="times real time")
+    r.set_defaults(func=_replay)
+
+    w = sub.add_parser("watch", help="check a run while it is recorded")
+    w.add_argument("model")
+    w.add_argument("dir")
+    w.add_argument(
+        "--idle", type=float, default=10.0, help="end the run after this many seconds with no rows"
+    )
+    w.add_argument("--report")
+    w.add_argument("--json", action="store_true", help="events and the verdict as JSON lines")
+    w.set_defaults(func=_watch)
 
     learn = sub.add_parser("learn", help="learn from runs")
     learn.add_argument("model")

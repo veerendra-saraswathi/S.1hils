@@ -47,18 +47,25 @@ class Run:
         return float(self.t[-1] - self.t[0]) if len(self.t) else 0.0
 
     def write(self, directory: Path) -> None:
+        self.write_head(directory)
+        with (directory / "data.csv").open("w", newline="") as f:
+            f.write(self.header_line())
+            f.writelines(self.rows(0, len(self.t)))
+
+    def write_head(self, directory: Path) -> None:
         directory.mkdir(parents=True, exist_ok=True)
         head: dict[str, Any] = {"run_id": self.run_id, "system": self.system.to_dict(), **self.meta}
         if self.faults is not None:
             head["faults"] = self.faults
         (directory / "run.json").write_text(json.dumps(head, indent=2) + "\n")
-        channels = self.system.channels
-        table = np.column_stack([self.t, *(self.data[ch] for ch in channels)])
-        with (directory / "data.csv").open("w", newline="") as f:
-            w = csv.writer(f)
-            w.writerow(["t", *channels])
-            for row in table:
-                w.writerow([f"{v:.10g}" for v in row])
+
+    def header_line(self) -> str:
+        return ",".join(["t", *self.system.channels]) + "\r\n"
+
+    def rows(self, a: int, b: int) -> list[str]:
+        """Samples a to b as data.csv lines."""
+        table = np.column_stack([self.t[a:b], *(self.data[ch][a:b] for ch in self.system.channels)])
+        return [",".join(f"{v:.10g}" for v in row) + "\r\n" for row in table]
 
     @classmethod
     def read(cls, directory: Path) -> Run:
