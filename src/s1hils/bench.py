@@ -23,6 +23,11 @@ Each spreads round the loop: a drifting barometer makes the FC bring the vehicle
 changes the motors' speed and current. Only the subsystem it starts in stops following its
 own inputs, which is what root-cause analysis looks for.
 
+Wear (WEAR) is different: a part that is a little worse from the start of each run than the
+last. Nothing in one run stands out until the wear is far enough on; the trend across runs
+shows it coming (forecast.py). Runs with wear are labelled with "wear" in run.json, not as
+faults.
+
 It is a simulation only: nothing here talks to a vehicle.
 """
 
@@ -92,6 +97,11 @@ class Fault:
     ramp_s: float  # 0: a step
 
 
+# Wear: a part that is a little worse each run, from the start of the run. Each run on its own
+# looks healthy until the wear is far enough on; the trend across runs shows it coming
+# (forecast.py). The level is in the same units as a fault's severity.
+WEAR: dict[str, str] = {"motor": "PROPULSION", "battery": "POWER", "baro": "SENSORS"}
+
 FAULTS: dict[str, Fault] = {
     "battery_degradation": Fault("POWER", 15),
     "motor_degradation": Fault("PROPULSION", 12),
@@ -144,10 +154,16 @@ def simulate(
     onset_s: float | None = None,
     severity: float | None = None,
     run_id: str | None = None,
+    wear: dict[str, float] | None = None,
 ) -> Run:
-    """One run. A fault's onset and severity are drawn from the seed unless given."""
+    """One run. A fault's onset and severity are drawn from the seed unless given. `wear` is
+    how worn each part is for the whole run (WEAR), 0 for new."""
     if fault is not None and fault not in FAULTS:
         raise ValueError(f"unknown fault {fault}; known: {', '.join(FAULTS)}")
+    wear = {k: v for k, v in (wear or {}).items() if v}
+    if set(wear) - set(WEAR):
+        raise ValueError(f"unknown wear {sorted(set(wear) - set(WEAR))}; known: {', '.join(WEAR)}")
+    w_motor, w_battery, w_baro = (wear.get(k, 0.0) for k in ("motor", "battery", "baro"))
     rng = np.random.default_rng(seed)
     if fault is not None:
         onset_s = float(rng.uniform(30, 70)) if onset_s is None else onset_s
@@ -197,7 +213,7 @@ def simulate(
             level = severity * (1.0 if ramp == 0 else min(1.0, (t - onset_s) / ramp))
 
         # SENSORS: what the FC is told.
-        baro_bias = 0.4 * 15 * level if fault == "baro_drift" else 0.0
+        baro_bias = 0.4 * 15 * (level if fault == "baro_drift" else 0.0) + 0.4 * 15 * w_baro
         roll_bias = 0.06 * level if fault == "imu_bias" else 0.0
         baro = z + baro_bias + noise["baro"][k]
         imu_roll = roll + roll_bias + noise["imu_roll"][k]
@@ -224,13 +240,15 @@ def simulate(
         for i in MOTORS:
             u = min(1.0, max(0.0, collective + (roll_cmd if i in LEFT else -roll_cmd)))
             k_i = kv[i] * (1 - MOTOR_LOSS * level if (fault == "motor_degradation" and i == 3) else 1.0)
+            if i == 3:
+                k_i *= 1 - MOTOR_LOSS * w_motor
             target = k_i * u * voltage
             rpm[i] += (target - rpm[i]) * (1 - math.exp(-DT / MOTOR_TAU))
             currents[i] = I_PER_KRPM2 * rpm[i] ** 2
         esc_temp += (0.04 * currents.sum() - 0.02 * (esc_temp - temp_amb)) * DT
 
         # POWER: the battery under that load.
-        r_now = r_int + (0.25 * level if fault == "battery_degradation" else 0.0)
+        r_now = r_int + (0.25 * level if fault == "battery_degradation" else 0.0) + 0.25 * w_battery
         i_total = currents.sum() + AVIONICS_A
         voltage = V_FULL - V_SPAN * (1 - soc) - r_now * i_total
         soc -= i_total * DT / CAPACITY_C
@@ -286,4 +304,5 @@ def simulate(
         ]
     )
     rid = run_id or (f"bench-s{seed}" if fault is None else f"bench-s{seed}-{fault}")
-    return Run(rid, SYSTEM, np.arange(n) * DT, log, faults, {"source": "s1hils bench", "seed": seed})
+    meta = {"source": "s1hils bench", "seed": seed, **({"wear": wear} if wear else {})}
+    return Run(rid, SYSTEM, np.arange(n) * DT, log, faults, meta)

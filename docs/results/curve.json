@@ -8,9 +8,9 @@
       "detected": 29,
       "early": 0,
       "fault_tests": 30,
-      "delay_s": 2.4056551724137956,
+      "delay_s": 1.12841379310345,
       "origin_right": 29,
-      "class_right": 28
+      "class_right": 29
     },
     {
       "healthy_runs": 4,
@@ -20,8 +20,8 @@
       "detected": 29,
       "early": 0,
       "fault_tests": 30,
-      "delay_s": 1.5953103448275887,
-      "origin_right": 25,
+      "delay_s": 1.2511724137931053,
+      "origin_right": 27,
       "class_right": 29
     },
     {
@@ -32,7 +32,7 @@
       "detected": 28,
       "early": 0,
       "fault_tests": 30,
-      "delay_s": 1.407785714285716,
+      "delay_s": 1.2992142857142877,
       "origin_right": 28,
       "class_right": 28
     },
@@ -44,7 +44,7 @@
       "detected": 29,
       "early": 0,
       "fault_tests": 30,
-      "delay_s": 2.9746206896551746,
+      "delay_s": 2.889793103448278,
       "origin_right": 29,
       "class_right": 29
     },
@@ -56,7 +56,7 @@
       "detected": 29,
       "early": 0,
       "fault_tests": 30,
-      "delay_s": 2.8235862068965534,
+      "delay_s": 2.800137931034484,
       "origin_right": 29,
       "class_right": 29
     },
@@ -68,7 +68,7 @@
       "detected": 29,
       "early": 0,
       "fault_tests": 30,
-      "delay_s": 2.7622068965517266,
+      "delay_s": 2.7635862068965538,
       "origin_right": 29,
       "class_right": 29
     },
@@ -116,7 +116,7 @@
       "detected": 30,
       "early": 0,
       "fault_tests": 30,
-      "delay_s": 2.7116666666666682,
+      "delay_s": 2.711000000000001,
       "origin_right": 30,
       "class_right": 30
     }
@@ -129,9 +129,59 @@
       "alerted": 30,
       "fault_tests": 30,
       "alert_s": 3.485000000000005,
-      "confirm_s": 0.773333333333337,
+      "confirm_s": 0.7740000000000038,
       "origin_right": 30,
       "class_right": 30
+    }
+  ],
+  "wear": [
+    {
+      "part": "motor",
+      "campaigns": 2,
+      "failed": 2,
+      "forecast": 2,
+      "ahead_runs": 2.0,
+      "part_right": 2,
+      "false": 0,
+      "failed_at": 11.0,
+      "failed_without_reference": 2,
+      "failed_at_without_reference": 18.0
+    },
+    {
+      "part": "battery",
+      "campaigns": 2,
+      "failed": 2,
+      "forecast": 0,
+      "ahead_runs": 0.0,
+      "part_right": 0,
+      "false": 0,
+      "failed_at": 11.5,
+      "failed_without_reference": 2,
+      "failed_at_without_reference": 15.0
+    },
+    {
+      "part": "baro",
+      "campaigns": 2,
+      "failed": 2,
+      "forecast": 2,
+      "ahead_runs": 13.0,
+      "part_right": 2,
+      "false": 0,
+      "failed_at": 21.5,
+      "failed_without_reference": 2,
+      "failed_at_without_reference": 21.5
+    },
+    {
+      "part": "none",
+      "campaigns": 2,
+      "failed": 0,
+      "forecast": 0,
+      "ahead_runs": 0.0,
+      "part_right": 0,
+      "false": 0,
+      "failed_at": 0.0,
+      "failed_without_reference": null,
+      "failed_at_without_reference": 0.0
     }
   ]
 }

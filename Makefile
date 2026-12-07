@@ -1,4 +1,4 @@
-.PHONY: test lint eval demo live-demo clean
+.PHONY: test lint eval demo live-demo wear-demo clean
 
 test:
 	uv run --group dev pytest -q
@@ -7,7 +7,8 @@ lint:
 	uvx ruff check src tests
 	uvx ruff format --check src tests
 
-# The learning curve on bench runs, then live alerts; writes docs/results/curve.txt and curve.json (a few minutes).
+# The learning curve on bench runs, live alerts and wear campaigns; writes docs/results/curve.txt
+# and curve.json (about 7 minutes).
 eval:
 	uv run s1hils eval --out docs/results --steps 12
 
@@ -28,6 +29,18 @@ live-demo: demo
 	uv run s1hils bench --out var/demo/now --seed 7 --fault baro_drift --live --speed 10 &
 	-uv run s1hils watch var/demo/model.npz var/demo/now --report var/demo/now.html
 	@echo "open var/demo/now.html"
+
+# A barometer that wears a little more each run, checked run by run until it fails.
+wear-demo:
+	rm -rf var/wear && mkdir -p var/wear
+	for s in 1 2 3 4 5 6; do uv run s1hils bench --out var/wear/healthy-$$s --seed $$s; done
+	uv run s1hils learn var/wear/model.npz var/wear/healthy-1 var/wear/healthy-2 var/wear/healthy-3 --trust
+	uv run s1hils learn var/wear/model.npz var/wear/healthy-4 var/wear/healthy-5 var/wear/healthy-6
+	for k in $$(seq 0 30); do \
+		uv run s1hils bench --out var/wear/run-$$k --seed $$((100 + k)) --wear baro=$$(awk "BEGIN { print $$k * 0.001 }") >/dev/null; \
+		uv run s1hils check var/wear/model.npz var/wear/run-$$k || break; \
+		uv run s1hils learn var/wear/model.npz var/wear/run-$$k | grep -v '^var/' ; \
+	done; true
 
 clean:
 	rm -rf var .pytest_cache .ruff_cache

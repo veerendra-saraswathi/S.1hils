@@ -14,7 +14,9 @@ weaker today than yesterday), learned from each run's mean residual before it wa
 squared, averaged over half a second: about 1 while the channel follows its sources as it did
 in healthy runs. A channel is flagged where its score passes its threshold, which comes from the
 highest scores the model saw on healthy runs it had not yet learned, so it tightens as the
-model improves.
+model improves. Those are kept in the channel's own units, not as scores. A score depends on
+the scale at the time it was measured: kept as scores, thresholds went stale when the scale
+later narrowed, and healthy runs failed wherever the fit was least exact.
 
 Self-supervised: no labels are needed to learn. A run is learned as healthy only if the model,
 as it stands, finds nothing in it (`learn` refuses a run that fails), so a fault cannot teach
@@ -79,7 +81,9 @@ class ChannelModel:
     n: int = 0
     beta: np.ndarray | None = None
     sigma: float = 1.0
-    unseen_max: list[float] = field(default_factory=list)  # each learned run's peak score, before learning it
+    # each learned run's peak score before learning it, times the scale squared then: in the
+    # channel's own units, so the threshold keeps its meaning when the scale changes
+    unseen_peak: list[float] = field(default_factory=list)
     unseen_bias: list[float] = field(
         default_factory=list
     )  # each learned run's mean residual, before learning it
@@ -117,10 +121,11 @@ class ChannelModel:
 
     @property
     def threshold(self) -> float:
-        recent = self.unseen_max[-RECENT_RUNS:]
+        recent = self.unseen_peak[-RECENT_RUNS:]
         if not recent:
             return float("inf")
-        return max(THRESHOLD_FLOOR, THRESHOLD_MARGIN * float(np.quantile(recent, THRESHOLD_QUANTILE)))
+        peak = float(np.quantile(recent, THRESHOLD_QUANTILE)) / self.scale**2
+        return max(THRESHOLD_FLOOR, THRESHOLD_MARGIN * peak)
 
 
 @dataclass
@@ -134,12 +139,60 @@ class Scores:
     threshold: dict[str, float]
 
 
+@dataclass
+class Reference:
+    """A channel's fit, scale and threshold as they stood at a moment, kept fixed: what drift
+    is measured against (forecast.py), so that learning does not hide slow wear."""
+
+    beta: np.ndarray
+    scale: float
+    threshold: float
+
+
+DRIFT_S = 2.0
+DRIFT_QUANTILE = 0.99
+CONFIRM_AT = 1.5  # detect.CONFIRM: a stretch must reach this times its threshold
+REFERENCE_RUNS = 5  # the reference is taken once the model has learned this many healthy runs
+
+
 class Model:
     def __init__(self, system: System) -> None:
         self.system = system
         self.channels: dict[str, ChannelModel] = {}
         self.runs: list[str] = []
-        self.extra: dict = {}  # kept with the model: the fault classes (check.py)
+        self.extra: dict = {}  # kept with the model: the fault classes (check.py), the run history
+        self.reference: dict[str, Reference] = {}
+        self.reference_at: int = 0  # healthy runs learned when the reference was taken
+
+    def take_reference(self) -> None:
+        self.reference = {
+            ch: Reference(m.beta.copy(), m.scale, m.threshold) for ch, m in self.channels.items()
+        }
+        self.reference_at = len(self.runs)
+
+    def drift(self, run: Run) -> dict[str, float]:
+        """For each channel, how near the run came to failing against the reference, from how
+        far it sat off the reference for seconds at a time: its z against the reference,
+        averaged over DRIFT_S, at whichever of its DRIFT_QUANTILE and 1 - DRIFT_QUANTILE is
+        further from 0, signed; over the z that, held, fails a run (its score then reaches
+        CONFIRM_AT times the threshold). ±1 is where a run starts to fail on that channel; a
+        healthy run sits near 0, either side, as noise averages out over DRIFT_S. It moves in
+        step with an offset that wear causes, and the sign keeps a part that varies a little
+        from run to run apart from one wearing one way. Empty with no reference."""
+        out = {}
+        alpha = 1.0 / max(1.0, DRIFT_S * self.system.rate_hz)
+        for ch, r in self.reference.items():
+            x, y = design(run, ch)
+            z = (y - x @ r.beta) / r.scale
+            held = np.empty_like(z)
+            acc = 0.0
+            for i, v in enumerate(z):
+                acc += alpha * (v - acc)
+                held[i] = acc
+            limit = np.sqrt(max(CONFIRM_AT * r.threshold - 1.0, 1.0))
+            hi, lo = np.quantile(held, [DRIFT_QUANTILE, 1 - DRIFT_QUANTILE])
+            out[ch] = float(hi if abs(hi) >= abs(lo) else lo) / limit
+        return out
 
     @property
     def ready(self) -> bool:
@@ -184,26 +237,40 @@ class Model:
                 m = self.channels[ch] = ChannelModel(np.zeros((k, k)), np.zeros(k))
             m.add(x, y)
             if before is not None:
-                m.unseen_max.append(float(before.score[ch].max()))
+                m.unseen_peak.append(float(before.score[ch].max()) * before_scale[ch] ** 2)
                 m.unseen_bias.append(float(before.z[ch].mean()) * before_scale[ch])
         self.runs.append(run.run_id)
         if before is None:  # the first run: only its own fit to go on, so a wide margin
             after = self.score(run)
             for ch in self.system.judged:
-                self.channels[ch].unseen_max.append(float(after.score[ch].max()) * 4)
+                m = self.channels[ch]
+                m.unseen_peak.append(float(after.score[ch].max()) * 4 * m.scale**2)
+        if not self.reference and len(self.runs) >= REFERENCE_RUNS:
+            self.take_reference()
 
     # ------------------------------------------------------------------ persistence
 
     def save(self, path: Path) -> None:
         path.parent.mkdir(parents=True, exist_ok=True)
         arrays: dict[str, np.ndarray] = {}
-        meta = {"system": self.system.to_dict(), "runs": self.runs, "extra": self.extra, "channels": {}}
+        meta = {
+            "system": self.system.to_dict(),
+            "runs": self.runs,
+            "extra": self.extra,
+            "channels": {},
+            "reference": {
+                ch: {"scale": r.scale, "threshold": r.threshold} for ch, r in self.reference.items()
+            },
+            "reference_at": self.reference_at,
+        }
+        for ch, r in self.reference.items():
+            arrays[f"{ch}.ref_beta"] = r.beta
         for ch, m in self.channels.items():
             arrays[f"{ch}.xtx"], arrays[f"{ch}.xty"] = m.xtx, m.xty
             meta["channels"][ch] = {
                 "yty": m.yty,
                 "n": m.n,
-                "unseen_max": m.unseen_max,
+                "unseen_peak": m.unseen_peak,
                 "unseen_bias": m.unseen_bias,
             }
         arrays["meta"] = np.frombuffer(json.dumps(meta).encode(), dtype=np.uint8)
@@ -223,9 +290,14 @@ class Model:
                     f[f"{ch}.xty"],
                     c["yty"],
                     c["n"],
-                    unseen_max=c["unseen_max"],
+                    unseen_peak=c.get("unseen_peak", []),
                     unseen_bias=c.get("unseen_bias", []),
                 )
                 m.fit()
+                if "unseen_peak" not in c:  # saved before 0.3: peak scores, in the scale of the time
+                    m.unseen_peak = [v * m.scale**2 for v in c.get("unseen_max", [])]
                 model.channels[ch] = m
+            for ch, r in meta.get("reference", {}).items():
+                model.reference[ch] = Reference(f[f"{ch}.ref_beta"], r["scale"], r["threshold"])
+            model.reference_at = meta.get("reference_at", 0)
         return model

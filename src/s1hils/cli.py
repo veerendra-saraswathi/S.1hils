@@ -1,14 +1,25 @@
-"""s1hils: anomaly detection and root-cause analysis for HILS runs.
+"""s1hils: anomaly detection, root-cause analysis and wear forecasting for HILS runs.
 
-s1hils bench --out DIR [--fault CLASS] [--seed N] [--seconds S] [--onset S] [--severity X]
-    simulate a run of the 5-subsystem multirotor bench (bench.py)
+s1hils bench --out DIR [--fault CLASS] [--wear PART=LEVEL]... [--seed N] [--seconds S]
+             [--onset S] [--severity X] [--live [--speed X]]
+    simulate a run of the 5-subsystem multirotor bench (bench.py); --live writes it as a
+    bench recorder would, as the run goes, at --speed times real time
+s1hils replay RUN --out DIR [--speed X]
+    write a recorded run to DIR as it was recorded, for trying `watch` without a bench
 s1hils learn MODEL RUN... [--trust]
-    learn from runs: healthy ones into what normal looks like, labelled faults into
-    their classes; a run that is not healthy and not labelled is refused
-s1hils check MODEL RUN [--report FILE] [--json]
-    PASS, or FAIL with each anomaly, its duration, origin and class; exit status 1 on FAIL
+    learn from runs: healthy ones into what normal looks like, labelled faults into their
+    classes; a run that is not healthy and not labelled, or shows wear, is refused
+s1hils check MODEL RUN [--report FILE] [--json] [--no-record]
+    PASS, or FAIL with each anomaly (its duration, origin and class) and each channel worn
+    past its limit; and any forecast of wear. The run's drift is recorded in MODEL for the
+    forecast unless --no-record. Exit status 1 on FAIL
+s1hils watch MODEL DIR [--idle S] [--report FILE] [--json] [--no-record]
+    check a run while it is being recorded in DIR: each anomaly as soon as it is confirmed,
+    then the verdict when the run ends (DIR/done, or --idle S with no new rows)
+s1hils reference MODEL
+    measure wear from the model as it now stands (after maintenance), and forget the trend
 s1hils eval [--out DIR] [--steps N]
-    the learning curve on bench runs (evaluate.py)
+    the learning curve, live alerts and wear forecasts on bench runs (evaluate.py)
 """
 
 from __future__ import annotations
@@ -18,13 +29,23 @@ import json
 import sys
 from pathlib import Path
 
-from .bench import FAULTS, simulate
+from .bench import FAULTS, WEAR, simulate
 from .check import Detector, Verdict
 from .run import Run
 
 
+def _wear(items: list[str]) -> dict[str, float]:
+    out = {}
+    for item in items:
+        part, _, level = item.partition("=")
+        if part not in WEAR or not level:
+            raise SystemExit(f"--wear {item}: give PART=LEVEL, PART one of {', '.join(WEAR)}")
+        out[part] = float(level)
+    return out
+
+
 def _bench(args: argparse.Namespace) -> int:
-    run = simulate(args.seconds, args.seed, args.fault, args.onset, args.severity)
+    run = simulate(args.seconds, args.seed, args.fault, args.onset, args.severity, wear=_wear(args.wear))
     if args.live:
         from .live import replay
 
@@ -73,12 +94,34 @@ def _watch(args: argparse.Namespace) -> int:
         else:
             verdict = item
     assert verdict is not None
+    _record(det, verdict, args)
     return _verdict(verdict, args, indent=None)  # with --json: one JSON line, after the events
 
 
 def _check(args: argparse.Namespace) -> int:
     det = Detector.load(Path(args.model))
-    return _verdict(det.check(Run.read(Path(args.run))), args)
+    run = Run.read(Path(args.run))
+    verdict = det.check(run)
+    _record(det, verdict, args, run)
+    return _verdict(verdict, args)
+
+
+def _record(det: Detector, verdict: Verdict, args: argparse.Namespace, run: Run | None = None) -> None:
+    if args.no_record:
+        return
+    run = run or verdict.scores.run
+    det.record(run, verdict)
+    det.save(Path(args.model))
+
+
+def _reference(args: argparse.Namespace) -> int:
+    det = Detector.load(Path(args.model))
+    det.take_reference()
+    det.save(Path(args.model))
+    print(
+        f"{args.model}: wear is now measured from the model as it stands ({len(det.model.runs)} healthy runs)"
+    )
+    return 0
 
 
 def _verdict(verdict: Verdict, args: argparse.Namespace, indent: int | None = 2) -> int:
@@ -101,6 +144,10 @@ def _verdict(verdict: Verdict, args: argparse.Namespace, indent: int | None = 2)
                 print(
                     f"      {s.subsystem:11s} from {s.onset_s:6.1f} s  peak {s.peak:7.1f}×  {', '.join(s.channels[:5])}"
                 )
+        for w in verdict.worn:
+            print(f"  worn: {w.subsystem} {w.channel} is past its limit since the reference ({w.drift:.2f})")
+        for f in verdict.forecast:
+            print(f"  forecast: {f.line()}")
         if args.report:
             print(f"  report: {args.report}")
     return 0 if verdict.passed else 1
@@ -128,6 +175,9 @@ def main(argv: list[str] | None = None) -> int:
     b.add_argument("--seconds", type=float, default=120)
     b.add_argument("--onset", type=float)
     b.add_argument("--severity", type=float)
+    b.add_argument(
+        "--wear", action="append", default=[], metavar="PART=LEVEL", help=f"worn parts: {', '.join(WEAR)}"
+    )
     b.add_argument("--live", action="store_true", help="write the run as it goes, as a bench recorder would")
     b.add_argument("--speed", type=float, default=1.0, help="with --live: times real time")
     b.set_defaults(func=_bench)
@@ -146,6 +196,7 @@ def main(argv: list[str] | None = None) -> int:
     )
     w.add_argument("--report")
     w.add_argument("--json", action="store_true", help="events and the verdict as JSON lines")
+    w.add_argument("--no-record", action="store_true", help="leave the run out of the wear trend")
     w.set_defaults(func=_watch)
 
     learn = sub.add_parser("learn", help="learn from runs")
@@ -161,7 +212,12 @@ def main(argv: list[str] | None = None) -> int:
     c.add_argument("run")
     c.add_argument("--report")
     c.add_argument("--json", action="store_true")
+    c.add_argument("--no-record", action="store_true", help="leave the run out of the wear trend")
     c.set_defaults(func=_check)
+
+    ref = sub.add_parser("reference", help="measure wear from now on (after maintenance)")
+    ref.add_argument("model")
+    ref.set_defaults(func=_reference)
 
     e = sub.add_parser("eval", help="the learning curve on bench runs")
     e.add_argument("--out", default="var/eval")

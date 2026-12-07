@@ -305,3 +305,95 @@ def test_watching_a_run_as_it_is_recorded(tmp_path: Path, capsys: pytest.Capture
     lines = [json.loads(ln) for ln in capsys.readouterr().out.splitlines()]
     assert status == 1 and lines[0]["kind"] == "began" and lines[0]["origin"] == "AIRFRAME"
     assert lines[-1] == det.check(run).to_dict()
+
+
+# --------------------------------------------------------------------------- wear and forecasts
+
+
+def _history(values: list[float]) -> list[dict]:
+    return [{"run_id": f"r{i}", "drift": {"motor3_rpm": v}} for i, v in enumerate(values)]
+
+
+def test_a_steady_rise_is_forecast_and_scatter_is_not() -> None:
+    from s1hils.forecast import forecast
+
+    rising = [0.3 + 0.05 * i + 0.004 * (-1) ** i for i in range(8)]
+    (f,) = forecast(SYSTEM, _history(rising))
+    assert f.subsystem == "PROPULSION" and f.channel == "motor3_rpm"
+    assert 6.5 <= f.runs_left <= 7.5  # 0.65 now, rising 0.05 a run
+    rng = np.random.default_rng(0)
+    for _ in range(50):
+        assert forecast(SYSTEM, _history(list(0.3 + 0.03 * rng.standard_normal(8)))) == []
+    assert forecast(SYSTEM, _history(rising[:4])) == [], "too few runs for a trend"
+
+
+@cache
+def _wear_start() -> Detector:
+    det = None
+    for s in range(6):
+        run = simulate(SECONDS, seed=60 + s)
+        det = det or Detector.new(run)
+        det.learn(run, trust=s < 3)
+    return det
+
+
+def test_wear_is_forecast_well_before_it_fails_and_is_not_learned_as_normal(tmp_path: Path) -> None:
+    det = _wear_start()
+    det.save(tmp_path / "m.npz")
+    det = Detector.load(tmp_path / "m.npz")  # a copy: the campaign changes it
+    assert det.model.reference, "the reference is taken after the first few healthy runs"
+    first_forecast = failed = None
+    for k in range(40):
+        run = simulate(SECONDS, seed=700 + k, wear={"baro": 0.001 * k}, run_id=f"wear-{k}")
+        verdict = det.check(run)
+        if verdict.forecast and first_forecast is None:
+            first_forecast = k
+            assert verdict.forecast[0].subsystem == "SENSORS"
+        if not verdict.passed:
+            failed = k
+            break
+        message = det.learn(run)
+        if first_forecast is not None:
+            assert "not learned" in message and "wear" in message
+    assert first_forecast is not None and failed is not None and failed - first_forecast >= 5
+
+
+def test_retaking_the_reference_starts_the_trend_again(tmp_path: Path) -> None:
+    det = _wear_start()
+    det.save(tmp_path / "m.npz")
+    det = Detector.load(tmp_path / "m.npz")
+    before = len(det.history)  # learning checks runs, and records them
+    for k in range(6):
+        run = simulate(SECONDS, seed=800 + k, wear={"battery": 0.01 * k})
+        det.record(run, det.check(run))
+    assert len(det.history) == before + 6
+    det.take_reference()
+    assert det.history == [] and det.model.reference_at == len(det.model.runs)
+
+
+def test_check_records_the_trend_unless_told_not_to(tmp_path: Path) -> None:
+    model = tmp_path / "m.npz"
+    _wear_start().save(model)
+    run = simulate(SECONDS, seed=900)
+    run.write(tmp_path / "r")
+    before = [h["run_id"] for h in Detector.load(model).history]
+    assert main(["check", str(model), str(tmp_path / "r"), "--no-record"]) == 0
+    assert [h["run_id"] for h in Detector.load(model).history] == before
+    assert main(["check", str(model), str(tmp_path / "r")]) == 0
+    assert main(["check", str(model), str(tmp_path / "r")]) == 0  # the same run, once in the trend
+    assert [h["run_id"] for h in Detector.load(model).history] == [*before, run.run_id]
+
+
+def test_thresholds_keep_their_meaning_as_the_scale_narrows() -> None:
+    """Before 0.3, after these runs every healthy run failed at the roll setpoint's steps (15 s
+    and 110 s): peaks were kept as scores, and went stale when the scale narrowed."""
+    det = None
+    for s in range(8):
+        run = simulate(seed=1500 + s)
+        det = det or Detector.new(run)
+        det.learn(run, trust=s < 3)
+    for k in range(5):
+        run = simulate(seed=9000 + k)
+        verdict = det.check(run)
+        assert verdict.passed, verdict.to_dict()
+        det.learn(run)

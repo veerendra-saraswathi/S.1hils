@@ -101,6 +101,14 @@ def render(verdict: Verdict) -> str:
         if rows
         else "<p>No anomalies: every channel followed its inputs as in the healthy runs learned.</p>"
     )
+    wear = ""
+    if verdict.worn or verdict.forecast:
+        items = [
+            f"<li><b>Worn:</b> {html.escape(w.subsystem)} {html.escape(w.channel)} is past its limit "
+            f"since the reference ({w.drift:.2f}; 1 is the limit)</li>"
+            for w in verdict.worn
+        ] + [f"<li><b>Forecast:</b> {html.escape(f.line())}</li>" for f in verdict.forecast]
+        wear = "<h2>Wear across runs</h2><ul>" + "".join(items) + "</ul>"
     verdict_word = "PASS" if verdict.passed else "FAIL"
     labelled = ""
     if run.faults is not None:
@@ -119,7 +127,7 @@ def render(verdict: Verdict) -> str:
 <html lang="en"><head><meta charset="utf-8"><title>{html.escape(run.run_id)}: {verdict_word}</title>
 <style>
 body {{ font: 14px/1.45 system-ui, sans-serif; margin: 24px; color: #1c1917; max-width: 980px; }}
-h1 {{ font-size: 20px; margin: 0 0 4px; }} .pass {{ color: #15803d; }} .fail {{ color: #b91c1c; }}
+h1 {{ font-size: 20px; margin: 0 0 4px; }} h2 {{ font-size: 16px; margin: 20px 0 4px; }} .pass {{ color: #15803d; }} .fail {{ color: #b91c1c; }}
 svg {{ width: 100%; height: auto; }} .bg {{ fill: #fafaf9; }} .span {{ fill: #fde68a; opacity: .6; }}
 .hit {{ fill: #fca5a5; opacity: .7; }} .line {{ fill: none; stroke: #1d4ed8; stroke-width: 1.2; }}
 .thr {{ stroke: #b91c1c; stroke-dasharray: 4 3; }} .onset {{ stroke: #7c3aed; stroke-width: 1.5; }}
@@ -134,5 +142,6 @@ threshold (dashed, log scale); red is an anomaly's most likely origin, amber the
 {labelled}
 {"".join(svg)}
 {table}
+{wear}
 </body></html>
 """
