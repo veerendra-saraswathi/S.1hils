@@ -180,13 +180,20 @@ fault the firmware injects at an output breaks that output's relation first. Out
 declared dynamic. Learned from its own last value, a stuck output would be predicted almost
 exactly one sample after it stuck. That choice was made before any result was seen.
 
+Every flight starts as the autopilot takes a new guided setpoint, and its first seconds are a
+transient. `settle_s` in the system description leaves a run's first seconds unjudged: their z
+is set to 0 before smoothing, so the transient is not carried into the score after them, and
+it is left out of thresholds and drift the same way. It defaults to 0 and is then left out of
+a saved model, so the bench and older models are unchanged. A HILS bench has the same kind of
+warm-up when a test starts.
+
 Healthy data stops 2 s before a fault. Two flights with two surfaces failing together are one
 class, with both subsystems as its origin: either counts as right.
 
-The evaluation does not tune anything on the flights. Its first result is the one reported, and
-the false alarms are diagnosed, not tuned away. Fixes that follow from the diagnosis (judging a
-flight only once the autopilot has settled, and giving the throttle the airspeed where the
-sensor works) should be measured on flights they were not designed on.
+Milestone 6 tuned nothing on the flights, and reported its first result. Milestone 7's fix was
+chosen on the July and September flights and measured once on October's
+(docs/results/alfa-protocol.md). The idea came from milestone 6's diagnosis, which had seen every
+flight; the setting did not.
 
 ## Known limits
 
@@ -197,9 +204,10 @@ sensor works) should be measured on flights they were not designed on.
 - A run with a fault too mild to pass its threshold passes the self-check and is learned as
   healthy, which widens what counts as normal a little.
 - Results are from the simulated bench in `bench.py` and from ALFA's real flights, which are
-  not bench runs. On ALFA, false alarms are far too frequent (see the README).
+  not bench runs. On ALFA's held-out flights it still raises a false alarm every two or three
+  minutes of healthy flight (see the README).
 - Root cause and classes depend on how well the system description matches the real system.
-  On ALFA, a missing input (airspeed, for the throttle) caused most false alarms.
+  On ALFA there is no airspeed, so wind shows up as error when the aircraft turns.
 - Filing in S2 takes the order runs are filed in as the bench's order. Filing an old run after
   newer ones points a forecast's latest run back at it, and can clear a forecast that still
   holds.

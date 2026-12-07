@@ -105,29 +105,44 @@ elevator, rudder, ailerons and airframe (`alfa.py`). The model, thresholds and s
 bench's, unchanged and untuned on these flights.
 
 Healthy data is the 10 flights without a fault, and each fault flight up to 2 s before its
-fault: 64 minutes in all. Each flight is checked by a model that never learned any of it. From
-[docs/results/alfa.txt](docs/results/alfa.txt):
+fault: 64 minutes in all. Each flight is checked by a model that never learned any of it.
+
+**Milestone 6, untuned** (the bench's settings unchanged):
 
 | Learned from | Faults detected | Median delay | Origin right | Class right | False alarms in 64 min | Fault-free flights passed |
 |---|---|---|---|---|---|---|
 | Every other flight | 34/36 | 0.6 s | 32/34 | 23/34 | 32 | 3/10 |
 | Only the other days | 34/36 | 0.9 s | 30/34 | 22/34 | 56 | 4/10 |
 
-It finds the faults quickly and, for most, names the right actuator. **It raises far too many
-false alarms**: one every one or two minutes of healthy flight, where the bench had none. Of the
-32 (learned from every other flight):
+It found the faults quickly, but raised far too many false alarms. Half began in a flight's
+first 5 seconds, while the autopilot settles on the new setpoint each flight starts with.
 
-- 16 begin in a flight's first 5 seconds (12 in its first 2), while the autopilot settles
-  after it engages.
-- 16 are on the throttle, 15 of them on the July days. ArduPlane sets the throttle partly from
-  airspeed, and airspeed is not among the throttle's inputs here: the airspeed sensor reads 0
-  from September on. This is a gap in the system description, not in the method.
-- 11 are on the aileron outputs, 7 of them on one day in October; 5 are on other channels.
-- The groups overlap: a throttle alarm in the first seconds is in both.
+**Milestone 7, with settling.** A run is now judged only once the system has settled
+(`settle_s` in the system description, 0 by default; 20 s for ALFA). The setting was chosen on
+the July and September flights alone, and the October flights were then measured once, as
+[docs/results/alfa-protocol.md](docs/results/alfa-protocol.md) set out before anything changed.
+The held-out result, each October flight learned from every other day:
 
-Classes are weaker than on the bench (23/34). There are few labelled examples of each surface
-fault, some flights have two faults at once, and the outputs reach the controller only three
-times a second. Two engine failures on the last day are missed.
+| October, held out (17 flights) | Faults detected | Median delay | Origin right | Class right | False alarms in 24 min | Fault-free flights passed |
+|---|---|---|---|---|---|---|
+| Before (settle_s 0) | 10/12 | 2.5 s | 9/10 | 7/10 | 13 | 2/5 |
+| With settle_s 20 | 11/12 | 2.3 s | 7/11 | 8/11 | 9 | 4/5 |
+
+Settling helps, but modestly: about a third fewer false alarms, one more fault found, and two
+more wrong origins. It is still **one false alarm every two or three minutes**. Seven of the nine
+are short blips in climb rate (under a second, just above threshold) on one day, 2018-10-18.
+The wrong origins are that day's engine failures, where the airframe or elevator shows it
+before the throttle's relation breaks. Over all flights, which include the ones the setting was
+chosen on and so flatter it, see [docs/results/alfa.txt](docs/results/alfa.txt): 12 false alarms
+learned from every other flight, 30 learned from the other days only.
+
+Adding airspeed as an input to the throttle was tried and not adopted: the sensor reads 0 on
+many flights, and ArduPlane's wind-corrected estimate matched it worse than groundspeed does.
+Without airspeed, wind shows up as error on the airframe when the aircraft turns.
+
+Classes remain weaker than on the bench. There are few labelled examples of each surface fault,
+some flights have two faults at once, and the outputs reach the controller only three times a
+second.
 
 These are real flights, not bench runs, and the faults are injected in software at the servo
 output. A bench with real hardware is still to be measured. To reproduce:

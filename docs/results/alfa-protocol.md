@@ -63,3 +63,17 @@ velocity less its wind estimate, matched the sensor worse than groundspeed did, 
 flights where the sensor works (the middle flight's median error 2.0 m/s against
 1.6 m/s). Groundspeed, already an
 input, stays.
+
+## Held out: October, measured once (after commit e9118f6)
+
+Each October flight checked by a model learned from every other day:
+
+| | Faults detected | Median delay | Origin right | Class right | False alarms in 24 min | Fault-free flights passed |
+|---|---|---|---|---|---|---|
+| Before (settle_s 0) | 10/12 | 2.5 s | 9/10 | 7/10 | 13 | 2/5 |
+| With settle_s 20 | 11/12 | 2.3 s | 7/11 | 8/11 | 9 | 4/5 |
+
+About a third fewer false alarms, one more fault found, two more wrong origins. Looked at
+afterwards (nothing was changed because of it): 7 of the 9 false alarms are climb-rate blips
+under a second long on 2018-10-18, and the wrong origins are that day's engine failures, where
+the airframe or the elevator shows it first.

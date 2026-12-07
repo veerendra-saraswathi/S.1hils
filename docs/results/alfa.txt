@@ -1,109 +1,123 @@
+held out: the 2018-10 flights, each learned from every other day (development days included)
+before (settle_s 0):
+    faults detected     10/12
+    delay after onset   median 2.5 s, 90% within 4.0 s
+    origin right        9/10 of those detected
+    class right         7/10 of those detected
+    false alarms        13 in 24 min of healthy flight (2/5 flights without a fault passed)
+with settle_s 20:
+    faults detected     11/12
+    delay after onset   median 2.3 s, 90% within 3.9 s
+    origin right        7/11 of those detected
+    class right         8/11 of those detected
+    false alarms        9 in 24 min of healthy flight (4/5 flights without a fault passed)
+
 learned from every other flight:
-  faults detected     34/36
-  delay after onset   median 0.6 s, 90% within 9.9 s
-  origin right        32/34 of those detected
-  class right         23/34 of those detected
-  false alarms        32 in 64 min of healthy flight (3/10 flights without a fault passed)
+  faults detected     35/36
+  delay after onset   median 0.5 s, 90% within 10.0 s
+  origin right        33/35 of those detected
+  class right         26/35 of those detected
+  false alarms        12 in 64 min of healthy flight (7/10 flights without a fault passed)
 
   flight                                                  fault                            found   delay origin     class                            early
-  2018-07-18-15-53-31_1_engine_failure                    engine_failure                   yes       0.4 ENGINE     engine_failure                   1
-  2018-07-18-15-53-31_2_engine_failure                    engine_failure                   yes       0.4 ENGINE     engine_failure                   1
-  2018-07-18-16-22-01_engine_failure_with_emr_traj        engine_failure                   yes       1.2 ENGINE     engine_failure                   3
-  2018-07-18-16-37-39_1_no_failure                        -                                no            -          -                                2
+  2018-07-18-15-53-31_1_engine_failure                    engine_failure                   yes       0.3 ENGINE     engine_failure                   0
+  2018-07-18-15-53-31_2_engine_failure                    engine_failure                   yes       0.3 ENGINE     engine_failure                   0
+  2018-07-18-16-22-01_engine_failure_with_emr_traj        engine_failure                   yes       0.7 AIRFRAME   engine_failure                   3
+  2018-07-18-16-37-39_1_no_failure                        -                                no            -          -                                0
   2018-07-18-16-37-39_2_engine_failure_with_emr_traj      engine_failure                   yes       3.2 ENGINE     engine_failure                   0
-  2018-07-30-16-29-45_engine_failure_with_emr_traj        engine_failure                   yes      11.9 ENGINE     engine_failure                   1
-  2018-07-30-16-39-00_1_engine_failure                    engine_failure                   yes       0.4 ENGINE     engine_failure                   2
-  2018-07-30-16-39-00_2_engine_failure                    engine_failure                   yes       0.7 ENGINE     engine_failure                   2
-  2018-07-30-16-39-00_3_no_failure                        -                                no            -          -                                2
-  2018-07-30-17-10-45_engine_failure_with_emr_traj        engine_failure                   yes       0.5 ENGINE     engine_failure                   2
-  2018-07-30-17-20-01_engine_failure_with_emr_traj        engine_failure                   yes       0.3 AILERONS   engine_failure                   0
-  2018-07-30-17-36-35_engine_failure_with_emr_traj        engine_failure                   yes       0.3 ENGINE     engine_failure                   2
-  2018-07-30-17-46-31_engine_failure_with_emr_traj        engine_failure                   yes       0.5 ENGINE     engine_failure                   1
-  2018-09-11-11-56-30_engine_failure                      engine_failure                   yes       2.4 ENGINE     engine_failure                   0
+  2018-07-30-16-29-45_engine_failure_with_emr_traj        engine_failure                   yes      11.5 ENGINE     engine_failure                   0
+  2018-07-30-16-39-00_1_engine_failure                    engine_failure                   yes       0.3 ENGINE     engine_failure                   0
+  2018-07-30-16-39-00_2_engine_failure                    engine_failure                   yes       0.6 ENGINE     engine_failure                   2
+  2018-07-30-16-39-00_3_no_failure                        -                                no            -          -                                0
+  2018-07-30-17-10-45_engine_failure_with_emr_traj        engine_failure                   yes       0.5 ENGINE     engine_failure                   0
+  2018-07-30-17-20-01_engine_failure_with_emr_traj        engine_failure                   yes       0.3 ENGINE     engine_failure                   0
+  2018-07-30-17-36-35_engine_failure_with_emr_traj        engine_failure                   yes       0.3 ENGINE     engine_failure                   0
+  2018-07-30-17-46-31_engine_failure_with_emr_traj        engine_failure                   yes       0.5 ENGINE     engine_failure                   0
+  2018-09-11-11-56-30_engine_failure                      engine_failure                   yes       1.8 ENGINE     engine_failure                   0
   2018-09-11-14-16-55_no_failure                          -                                no            -          -                                0
   2018-09-11-14-22-07_1_engine_failure                    engine_failure                   yes       0.3 ENGINE     engine_failure                   0
-  2018-09-11-14-22-07_2_engine_failure                    engine_failure                   yes       0.6 ENGINE     engine_failure                   0
+  2018-09-11-14-22-07_2_engine_failure                    engine_failure                   yes       0.5 ENGINE     engine_failure                   0
   2018-09-11-14-41-38_no_failure                          -                                no            -          -                                0
-  2018-09-11-14-41-51_elevator_failure                    elevator_failure                 yes       2.2 AIRFRAME   -                                0
+  2018-09-11-14-41-51_elevator_failure                    elevator_failure                 yes       2.1 AIRFRAME   elevator_failure                 0
   2018-09-11-14-52-54_left_aileron__right_aileron__failure aileron_failure                  yes       9.4 AILERONS   -                                0
-  2018-09-11-15-05-11_1_elevator_failure                  elevator_failure                 yes      10.1 ELEVATOR   -                                0
+  2018-09-11-15-05-11_1_elevator_failure                  elevator_failure                 yes      10.0 ELEVATOR   elevator_failure                 0
   2018-09-11-15-05-11_2_no_failure                        -                                no            -          -                                1
-  2018-09-11-15-06-34_1_rudder_right_failure              rudder_failure                   yes      -0.1 RUDDER     rudder_failure                   0
+  2018-09-11-15-06-34_1_rudder_right_failure              rudder_failure                   yes      -0.2 RUDDER     rudder_failure                   0
   2018-09-11-15-06-34_2_rudder_right_failure              rudder_failure                   yes      -0.1 RUDDER     rudder_failure                   0
   2018-09-11-15-06-34_3_rudder_left_failure               rudder_failure                   yes       0.1 RUDDER     -                                0
   2018-09-11-17-27-13_1_rudder_zero__left_aileron_failure aileron_failure+rudder_failure   yes       5.0 AILERONS   -                                0
   2018-09-11-17-27-13_2_both_ailerons_failure             aileron_failure                  yes       2.8 AILERONS   rudder_failure                   0
   2018-09-11-17-55-30_1_right_aileron_failure             aileron_failure                  yes      15.9 AILERONS   aileron_failure+rudder_failure   0
   2018-09-11-17-55-30_2_left_aileron_failure              aileron_failure                  yes      13.6 AILERONS   -                                0
-  2018-10-05-14-34-20_1_no_failure                        -                                no            -          -                                1
-  2018-10-05-14-34-20_2_right_aileron_failure_with_emr_traj aileron_failure                  yes       0.6 AILERONS   -                                1
-  2018-10-05-14-37-22_1_no_failure                        -                                no            -          -                                2
+  2018-10-05-14-34-20_1_no_failure                        -                                no            -          -                                0
+  2018-10-05-14-34-20_2_right_aileron_failure_with_emr_traj aileron_failure                  yes       0.6 AILERONS   -                                0
+  2018-10-05-14-37-22_1_no_failure                        -                                no            -          -                                0
   2018-10-05-14-37-22_2_right_aileron_failure             aileron_failure                  yes       3.8 AILERONS   -                                0
   2018-10-05-14-37-22_3_left_aileron_failure              aileron_failure                  yes       4.3 AILERONS   -                                0
-  2018-10-05-15-52-12_1_no_failure                        -                                no            -          -                                2
+  2018-10-05-15-52-12_1_no_failure                        -                                no            -          -                                1
   2018-10-05-15-52-12_2_no_failure                        -                                no            -          -                                1
-  2018-10-05-15-52-12_3_engine_failure_with_emr_traj      engine_failure                   yes       0.4 ENGINE     engine_failure                   0
-  2018-10-05-15-55-10_engine_failure_with_emr_traj        engine_failure                   yes       2.0 ENGINE     engine_failure                   2
-  2018-10-05-16-04-46_engine_failure_with_emr_traj        engine_failure                   yes       2.6 ENGINE     engine_failure                   0
-  2018-10-18-11-03-57_engine_failure_with_emr_traj        engine_failure                   no            -          -                                0
-  2018-10-18-11-04-00_engine_failure_with_emr_traj        engine_failure                   yes       1.8 ENGINE     engine_failure                   2
-  2018-10-18-11-04-08_1_engine_failure_with_emr_traj      engine_failure                   yes       0.2 ENGINE     engine_failure                   0
-  2018-10-18-11-04-08_2_engine_failure_with_emr_traj      engine_failure                   yes       0.5 ENGINE     engine_failure                   0
+  2018-10-05-15-52-12_3_engine_failure_with_emr_traj      engine_failure                   yes       0.3 ENGINE     engine_failure                   0
+  2018-10-05-15-55-10_engine_failure_with_emr_traj        engine_failure                   yes       1.8 ENGINE     engine_failure                   0
+  2018-10-05-16-04-46_engine_failure_with_emr_traj        engine_failure                   yes       0.4 ENGINE     engine_failure                   0
+  2018-10-18-11-03-57_engine_failure_with_emr_traj        engine_failure                   yes      10.0 ENGINE     engine_failure                   0
+  2018-10-18-11-04-00_engine_failure_with_emr_traj        engine_failure                   yes       0.2 ENGINE     engine_failure                   2
+  2018-10-18-11-04-08_1_engine_failure_with_emr_traj      engine_failure                   yes       0.2 ENGINE     engine_failure                   1
+  2018-10-18-11-04-08_2_engine_failure_with_emr_traj      engine_failure                   yes       0.4 ENGINE     engine_failure                   0
   2018-10-18-11-04-35_engine_failure_with_emr_traj        engine_failure                   no            -          -                                0
   2018-10-18-11-06-06_engine_failure_with_emr_traj        engine_failure                   yes       0.1 ENGINE     engine_failure                   1
   2018-10-18-11-08-24_no_failure                          -                                no            -          -                                0
 
 learned from every other day:
-  faults detected     34/36
-  delay after onset   median 0.9 s, 90% within 7.9 s
-  origin right        30/34 of those detected
-  class right         22/34 of those detected
-  false alarms        56 in 64 min of healthy flight (4/10 flights without a fault passed)
+  faults detected     35/36
+  delay after onset   median 0.5 s, 90% within 7.6 s
+  origin right        27/35 of those detected
+  class right         23/35 of those detected
+  false alarms        30 in 64 min of healthy flight (7/10 flights without a fault passed)
 
   flight                                                  fault                            found   delay origin     class                            early
-  2018-07-18-15-53-31_1_engine_failure                    engine_failure                   yes       0.2 ENGINE     engine_failure                   5
-  2018-07-18-15-53-31_2_engine_failure                    engine_failure                   yes       0.3 ENGINE     engine_failure                   1
-  2018-07-18-16-22-01_engine_failure_with_emr_traj        engine_failure                   yes       1.2 ENGINE     engine_failure                   4
-  2018-07-18-16-37-39_1_no_failure                        -                                no            -          -                                2
-  2018-07-18-16-37-39_2_engine_failure_with_emr_traj      engine_failure                   yes       3.0 ENGINE     engine_failure                   3
-  2018-07-30-16-29-45_engine_failure_with_emr_traj        engine_failure                   yes       0.2 ENGINE     engine_failure                   1
-  2018-07-30-16-39-00_1_engine_failure                    engine_failure                   yes       0.1 ENGINE     engine_failure                   6
-  2018-07-30-16-39-00_2_engine_failure                    engine_failure                   yes       0.3 ENGINE     engine_failure                   7
-  2018-07-30-16-39-00_3_no_failure                        -                                no            -          -                                3
-  2018-07-30-17-10-45_engine_failure_with_emr_traj        engine_failure                   yes       0.3 ENGINE     engine_failure                   4
-  2018-07-30-17-20-01_engine_failure_with_emr_traj        engine_failure                   yes       0.3 ENGINE     engine_failure                   2
-  2018-07-30-17-36-35_engine_failure_with_emr_traj        engine_failure                   yes       0.2 ENGINE     engine_failure                   2
-  2018-07-30-17-46-31_engine_failure_with_emr_traj        engine_failure                   yes       0.4 ENGINE     engine_failure                   2
-  2018-09-11-11-56-30_engine_failure                      engine_failure                   yes       8.0 ELEVATOR   engine_failure                   0
+  2018-07-18-15-53-31_1_engine_failure                    engine_failure                   yes       0.2 ENGINE     engine_failure                   3
+  2018-07-18-15-53-31_2_engine_failure                    engine_failure                   yes       0.3 ENGINE     engine_failure                   0
+  2018-07-18-16-22-01_engine_failure_with_emr_traj        engine_failure                   yes       0.7 ENGINE     engine_failure                   3
+  2018-07-18-16-37-39_1_no_failure                        -                                no            -          -                                0
+  2018-07-18-16-37-39_2_engine_failure_with_emr_traj      engine_failure                   yes      -1.4 ENGINE     engine_failure                   1
+  2018-07-30-16-29-45_engine_failure_with_emr_traj        engine_failure                   yes       0.2 ENGINE     engine_failure                   0
+  2018-07-30-16-39-00_1_engine_failure                    engine_failure                   yes       0.1 ENGINE     engine_failure                   4
+  2018-07-30-16-39-00_2_engine_failure                    engine_failure                   yes       0.3 ENGINE     engine_failure                   4
+  2018-07-30-16-39-00_3_no_failure                        -                                no            -          -                                1
+  2018-07-30-17-10-45_engine_failure_with_emr_traj        engine_failure                   yes       0.3 ENGINE     engine_failure                   2
+  2018-07-30-17-20-01_engine_failure_with_emr_traj        engine_failure                   yes       0.3 ENGINE     engine_failure                   0
+  2018-07-30-17-36-35_engine_failure_with_emr_traj        engine_failure                   yes       0.2 ENGINE     engine_failure                   1
+  2018-07-30-17-46-31_engine_failure_with_emr_traj        engine_failure                   yes       0.4 ENGINE     engine_failure                   1
+  2018-09-11-11-56-30_engine_failure                      engine_failure                   yes       7.5 ELEVATOR   engine_failure                   0
   2018-09-11-14-16-55_no_failure                          -                                no            -          -                                0
-  2018-09-11-14-22-07_1_engine_failure                    engine_failure                   yes       0.5 ENGINE     engine_failure                   0
-  2018-09-11-14-22-07_2_engine_failure                    engine_failure                   yes       2.7 ELEVATOR   engine_failure                   0
+  2018-09-11-14-22-07_1_engine_failure                    engine_failure                   yes       0.3 ENGINE     engine_failure                   0
+  2018-09-11-14-22-07_2_engine_failure                    engine_failure                   yes       0.5 ELEVATOR   engine_failure                   0
   2018-09-11-14-41-38_no_failure                          -                                no            -          -                                0
-  2018-09-11-14-41-51_elevator_failure                    elevator_failure                 yes       2.2 AIRFRAME   -                                0
+  2018-09-11-14-41-51_elevator_failure                    elevator_failure                 yes       2.1 AIRFRAME   -                                0
   2018-09-11-14-52-54_left_aileron__right_aileron__failure aileron_failure                  yes       9.4 AILERONS   -                                0
-  2018-09-11-15-05-11_1_elevator_failure                  elevator_failure                 yes      10.0 ELEVATOR   -                                0
+  2018-09-11-15-05-11_1_elevator_failure                  elevator_failure                 yes       9.8 ENGINE     -                                0
   2018-09-11-15-05-11_2_no_failure                        -                                no            -          -                                1
-  2018-09-11-15-06-34_1_rudder_right_failure              rudder_failure                   yes      -0.1 RUDDER     -                                0
+  2018-09-11-15-06-34_1_rudder_right_failure              rudder_failure                   yes      -0.2 RUDDER     -                                0
   2018-09-11-15-06-34_2_rudder_right_failure              rudder_failure                   yes      -0.1 RUDDER     -                                0
   2018-09-11-15-06-34_3_rudder_left_failure               rudder_failure                   yes       0.1 RUDDER     -                                0
   2018-09-11-17-27-13_1_rudder_zero__left_aileron_failure aileron_failure+rudder_failure   yes       5.0 AILERONS   -                                0
   2018-09-11-17-27-13_2_both_ailerons_failure             aileron_failure                  yes       2.9 AILERONS   aileron_failure                  0
   2018-09-11-17-55-30_1_right_aileron_failure             aileron_failure                  yes      15.8 AILERONS   -                                0
   2018-09-11-17-55-30_2_left_aileron_failure              aileron_failure                  yes       7.6 AILERONS   -                                0
-  2018-10-05-14-34-20_1_no_failure                        -                                no            -          -                                1
-  2018-10-05-14-34-20_2_right_aileron_failure_with_emr_traj aileron_failure                  yes       0.6 AILERONS   -                                1
-  2018-10-05-14-37-22_1_no_failure                        -                                no            -          -                                2
-  2018-10-05-14-37-22_2_right_aileron_failure             aileron_failure                  yes       3.9 AILERONS   -                                1
-  2018-10-05-14-37-22_3_left_aileron_failure              aileron_failure                  yes       4.3 AILERONS   aileron_failure+rudder_failure   0
-  2018-10-05-15-52-12_1_no_failure                        -                                no            -          -                                2
+  2018-10-05-14-34-20_1_no_failure                        -                                no            -          -                                0
+  2018-10-05-14-34-20_2_right_aileron_failure_with_emr_traj aileron_failure                  yes       0.6 AILERONS   -                                0
+  2018-10-05-14-37-22_1_no_failure                        -                                no            -          -                                0
+  2018-10-05-14-37-22_2_right_aileron_failure             aileron_failure                  yes       3.8 AILERONS   aileron_failure                  0
+  2018-10-05-14-37-22_3_left_aileron_failure              aileron_failure                  yes       4.2 AILERONS   aileron_failure+rudder_failure   0
+  2018-10-05-15-52-12_1_no_failure                        -                                no            -          -                                1
   2018-10-05-15-52-12_2_no_failure                        -                                no            -          -                                0
-  2018-10-05-15-52-12_3_engine_failure_with_emr_traj      engine_failure                   yes       2.7 ENGINE     engine_failure                   1
-  2018-10-05-15-55-10_engine_failure_with_emr_traj        engine_failure                   yes       2.3 ENGINE     engine_failure                   2
-  2018-10-05-16-04-46_engine_failure_with_emr_traj        engine_failure                   yes       4.0 ENGINE     engine_failure                   1
+  2018-10-05-15-52-12_3_engine_failure_with_emr_traj      engine_failure                   yes       2.7 ENGINE     engine_failure                   0
+  2018-10-05-15-55-10_engine_failure_with_emr_traj        engine_failure                   yes       2.3 ENGINE     engine_failure                   0
+  2018-10-05-16-04-46_engine_failure_with_emr_traj        engine_failure                   yes       3.9 ENGINE     engine_failure                   0
   2018-10-18-11-03-57_engine_failure_with_emr_traj        engine_failure                   no            -          -                                0
-  2018-10-18-11-04-00_engine_failure_with_emr_traj        engine_failure                   yes       3.2 ELEVATOR   engine_failure                   0
-  2018-10-18-11-04-08_1_engine_failure_with_emr_traj      engine_failure                   yes       0.2 ENGINE     engine_failure                   1
-  2018-10-18-11-04-08_2_engine_failure_with_emr_traj      engine_failure                   yes       0.6 ENGINE     engine_failure                   0
-  2018-10-18-11-04-35_engine_failure_with_emr_traj        engine_failure                   no            -          -                                0
-  2018-10-18-11-06-06_engine_failure_with_emr_traj        engine_failure                   yes       0.2 ENGINE     engine_failure                   1
+  2018-10-18-11-04-00_engine_failure_with_emr_traj        engine_failure                   yes       3.0 ELEVATOR   engine_failure                   1
+  2018-10-18-11-04-08_1_engine_failure_with_emr_traj      engine_failure                   yes      -0.9 AIRFRAME   engine_failure                   3
+  2018-10-18-11-04-08_2_engine_failure_with_emr_traj      engine_failure                   yes       0.5 ENGINE     engine_failure                   1
+  2018-10-18-11-04-35_engine_failure_with_emr_traj        engine_failure                   yes       1.5 AIRFRAME   -                                1
+  2018-10-18-11-06-06_engine_failure_with_emr_traj        engine_failure                   yes       0.2 AIRFRAME   engine_failure                   2
   2018-10-18-11-08-24_no_failure                          -                                no            -          -                                0
